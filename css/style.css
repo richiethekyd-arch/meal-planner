@@ -1,0 +1,262 @@
+/* style.css
+   How the app looks. Phone-first, with light and dark colours. */
+
+/* ---------- Colours ----------
+   Every colour is named once here. Light is the default; dark is below. */
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --text: #1d2321;
+  --muted: #6b7571;
+  --line: #e4e2dc;
+  --accent: #2b8a5e;        /* fresh green: the main colour */
+  --accent-soft: #e1f2e9;
+  --warm: #e8793a;          /* orange: used sparingly for highlights */
+  --warm-soft: #fcebdf;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+
+  /* Section colours, one per tab, used for the little badge on each placeholder */
+  --week: #2b8a5e;
+  --meals: #e8793a;
+  --shopping: #3a7bd5;
+  --pantry: #9a6acb;
+
+  color-scheme: light;
+}
+
+/* Dark colours, used when the phone is in dark mode (unless the app is set to Light) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121514;
+    --surface: #1c2120;
+    --text: #eef1ef;
+    --muted: #9aa39f;
+    --line: #2b3230;
+    --accent: #4cc38a;
+    --accent-soft: #1d3a2d;
+    --warm: #f29a5e;
+    --warm-soft: #3b2619;
+    --shadow: none;
+    --week: #4cc38a;
+    --meals: #f29a5e;
+    --shopping: #6aa2f0;
+    --pantry: #b893e0;
+    color-scheme: dark;
+  }
+}
+
+/* Same dark colours, used when the app is set to Dark */
+:root[data-theme="dark"] {
+  --bg: #121514;
+  --surface: #1c2120;
+  --text: #eef1ef;
+  --muted: #9aa39f;
+  --line: #2b3230;
+  --accent: #4cc38a;
+  --accent-soft: #1d3a2d;
+  --warm: #f29a5e;
+  --warm-soft: #3b2619;
+  --shadow: none;
+  --week: #4cc38a;
+  --meals: #f29a5e;
+  --shopping: #6aa2f0;
+  --pantry: #b893e0;
+  color-scheme: dark;
+}
+
+/* ---------- Basics ---------- */
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Top bar ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* env(safe-area-inset-*) keeps things clear of the iPhone notch and home bar */
+  padding: calc(env(safe-area-inset-top) + 8px) 12px 8px 20px;
+  background: var(--bg);
+}
+
+.topbar h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.icon-btn {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.icon-btn:active { background: var(--line); }
+.icon-btn svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.back-btn { margin-left: -12px; color: var(--accent); }
+.icon-btn[hidden] { display: none; }
+
+/* ---------- Main screen area ---------- */
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  /* Leave room at the bottom so the tab bar never covers content */
+  padding: 8px 16px calc(96px + env(safe-area-inset-bottom));
+}
+
+.card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 12px;
+}
+
+/* Placeholder shown on tabs that aren't built yet */
+.empty {
+  text-align: center;
+  padding: 40px 20px;
+}
+.empty .badge {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 16px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: var(--section);
+  color: #fff;
+}
+.empty .badge svg {
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.empty h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.empty p { margin: 0; color: var(--muted); }
+.empty .coming {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--warm-soft);
+  color: var(--warm);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ---------- Settings ---------- */
+.section-label {
+  margin: 20px 4px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/* Three-way switch, e.g. Phone / Light / Dark */
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--line);
+}
+.segmented button {
+  flex: 1;
+  min-height: 48px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 600;
+  color: var(--muted);
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+.hint { margin: 8px 4px 0; font-size: 0.9rem; color: var(--muted); }
+
+/* ---------- Bottom tab bar ---------- */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--line);
+}
+
+.tab {
+  flex: 1;
+  max-width: 140px;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.tab svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"] svg { stroke-width: 2.2; }
+.tab:active { background: var(--line); }
