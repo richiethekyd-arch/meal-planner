@@ -1,6 +1,6 @@
 // app.js
-// The app's logic. Stage 1: the four tabs, the Settings screen, and the theme switch.
-// Nothing is stored in a database yet; that arrives in stage 2.
+// The app's logic: the four tabs, the Settings screen, the theme switch and sign-in.
+// Database work lives in db.js.
 
 // ---------- Icons ----------
 // Simple line drawings for the tabs. Each is the inside of a 24x24 <svg>.
@@ -114,7 +114,96 @@ function renderPlaceholder(section) {
 
 settingsBtn.addEventListener("click", () => go("settings"));
 backBtn.addEventListener("click", () => go(lastTab));
-window.addEventListener("hashchange", showScreen);
+window.addEventListener("hashchange", () => {
+  if (signedIn) showScreen();
+});
+
+// ---------- Sign-in ----------
+// You sign in once on each device. After that the app opens straight to your tabs.
+let signedIn = false;
+let currentEmail = "";
+let lastVisit; // where and when the app was last opened (undefined = still checking)
+let syncError = "";
+
+function showSignIn(message = "") {
+  signedIn = false;
+  document.body.classList.add("signed-out");
+  screen.innerHTML = `
+    <form class="signin" id="signin-form" novalidate>
+      <img class="signin-logo" src="icons/icon-192.png" alt="">
+      <h2>Meal Planner</h2>
+      <p class="hint">Sign in once on this device.</p>
+      <label class="field">
+        <span>Email</span>
+        <input type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="off" required>
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" name="password" autocomplete="current-password" required>
+      </label>
+      <p class="error" id="signin-error" role="alert">${message}</p>
+      <button class="btn btn-primary" type="submit">Sign in</button>
+    </form>`;
+
+  const form = document.getElementById("signin-form");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    const errorBox = document.getElementById("signin-error");
+    if (!email || !password) {
+      errorBox.textContent = "Enter your email and password.";
+      return;
+    }
+    const button = form.querySelector("button");
+    button.disabled = true;
+    button.textContent = "Signing in…";
+    const problem = await DB.signIn(email, password);
+    if (problem) {
+      errorBox.textContent = problem;
+      button.disabled = false;
+      button.textContent = "Sign in";
+      return;
+    }
+    enterApp(await DB.currentUser());
+  });
+}
+
+function enterApp(user) {
+  signedIn = true;
+  currentEmail = user ? user.email : "";
+  document.body.classList.remove("signed-out");
+  showScreen();
+
+  // Record this visit in the database and fetch the previous one (from either device)
+  if (!DB.client) return;
+  lastVisit = undefined;
+  syncError = "";
+  DB.checkIn()
+    .then((previous) => {
+      lastVisit = previous || null;
+    })
+    .catch((error) => {
+      syncError = /fetch|network/i.test(error.message)
+        ? "Offline. It will sync next time you have signal."
+        : error.message;
+    })
+    .finally(() => {
+      if (location.hash === "#settings") renderSettings();
+    });
+}
+
+function describeVisit(visit) {
+  if (syncError) return syncError;
+  if (visit === undefined) return "Checking…";
+  if (!visit || !visit.last_seen) return "This is the first visit";
+  const when = new Date(visit.last_seen).toLocaleString("en-NZ", {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${visit.last_device || "Unknown device"}, ${when}`;
+}
 
 // ---------- Theme ----------
 // "system" follows the phone; "light" and "dark" force one look.
@@ -169,7 +258,19 @@ function renderSettings() {
         )
         .join("")}
     </div>
-    <p class="hint">"Phone" follows your iPhone or Mac's light or dark mode.</p>`;
+    <p class="hint">"Phone" follows your iPhone or Mac's light or dark mode.</p>
+    ${
+      DB.client
+        ? `
+    <div class="section-label">Account</div>
+    <div class="card rows">
+      <div class="row"><span>Signed in as</span><strong>${escapeHtml(currentEmail)}</strong></div>
+      <div class="row"><span>This device</span><strong>${DB.deviceName()}</strong></div>
+      <div class="row"><span>Last opened before this</span><strong>${escapeHtml(describeVisit(lastVisit))}</strong></div>
+    </div>
+    <button class="btn btn-quiet" id="sign-out">Sign out</button>`
+        : ""
+    }`;
 
   screen.querySelectorAll("[data-theme-option]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -177,6 +278,19 @@ function renderSettings() {
       renderSettings();
     });
   });
+
+  const signOutBtn = document.getElementById("sign-out");
+  if (signOutBtn) {
+    signOutBtn.addEventListener("click", async () => {
+      await DB.signOut();
+      location.hash = "";
+      showSignIn();
+    });
+  }
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
 // ---------- Offline support ----------
@@ -188,4 +302,14 @@ if ("serviceWorker" in navigator) {
 
 // ---------- Start ----------
 applyTheme();
-showScreen();
+
+(async function start() {
+  // Before the database is connected, the app just opens (as in stage 1)
+  if (!DB.client) {
+    enterApp(null);
+    return;
+  }
+  const user = await DB.currentUser();
+  if (user) enterApp(user);
+  else showSignIn();
+})();

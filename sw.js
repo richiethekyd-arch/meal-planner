@@ -3,13 +3,19 @@
 // It always tries the internet first, so new versions show up straight away,
 // and only uses the saved copy when there's no signal.
 
-const CACHE = "meal-planner-v1";
+const CACHE = "meal-planner-v2";
+
+// Supabase's add-on, loaded from a public library site
+const SUPABASE_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
 
 const FILES = [
   "./",
   "index.html",
   "css/style.css",
+  "js/config.js",
+  "js/db.js",
   "js/app.js",
+  SUPABASE_LIB,
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -35,8 +41,10 @@ self.addEventListener("activate", (event) => {
 // Every time the app asks for a file: try the internet, fall back to the saved copy
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  // Only handle this app's own files. Anything else (like the database later) goes straight through.
-  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  // Only handle this app's own files and the Supabase add-on.
+  // Database requests go straight through and are never saved here.
+  const ours = new URL(req.url).origin === self.location.origin || req.url === SUPABASE_LIB;
+  if (req.method !== "GET" || !ours) return;
 
   event.respondWith(
     fetch(req)

@@ -216,6 +216,66 @@ main {
 
 .hint { margin: 8px 4px 0; font-size: 0.9rem; color: var(--muted); }
 
+/* Account details: label on the left, value on the right */
+.rows { padding: 4px 18px; }
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child { border-bottom: none; }
+.row span { color: var(--muted); }
+.row strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  border-radius: 14px;
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:disabled { opacity: 0.6; }
+.btn-quiet { background: var(--surface); color: #d64545; box-shadow: var(--shadow); }
+.btn:active { filter: brightness(0.95); }
+
+/* ---------- Sign-in screen ---------- */
+/* While signed out, hide the top bar and tabs */
+.signed-out .topbar,
+.signed-out .tabbar { display: none; }
+
+.signin {
+  max-width: 400px;
+  margin: 0 auto;
+  padding-top: calc(env(safe-area-inset-top) + 48px);
+  text-align: center;
+}
+.signin-logo { width: 80px; height: 80px; border-radius: 20px; }
+.signin h2 { margin: 16px 0 4px; font-size: 1.6rem; }
+.signin .hint { margin-bottom: 24px; }
+
+.field { display: block; text-align: left; margin-bottom: 14px; }
+.field span { display: block; margin: 0 4px 6px; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+.field input {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 17px; /* 16px or more stops iPhone zooming in on the box */
+}
+.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.error { min-height: 1.4em; margin: 4px 4px 12px; color: #d64545; font-size: 0.95rem; text-align: left; }
+
 /* ---------- Bottom tab bar ---------- */
 .tabbar {
   position: fixed;
