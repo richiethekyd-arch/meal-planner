@@ -66,32 +66,46 @@ SECTIONS.forEach((section) => {
 // ---------- Moving between screens ----------
 // The current screen is kept in the web address after the "#" (for example #meals),
 // so the Mac browser's back button works and a refresh stays on the same screen.
+// Pages inside a tab add to the address, e.g. #meals/<meal>/edit.
 let lastTab = "week";
+let backTo = "week"; // where the top-left back arrow goes
 
-function go(id) {
-  location.hash = id;
+function go(route) {
+  location.hash = route;
+}
+
+// Changes the big title at the top (sections use this for sub-pages)
+function setTitle(text) {
+  pageTitle.textContent = text;
 }
 
 function showScreen() {
-  const id = location.hash.slice(1) || "week";
+  const parts = (location.hash.slice(1) || "week").split("/");
+  const [id, ...params] = parts;
+  window.scrollTo(0, 0);
 
   if (id === "settings") {
     renderSettings();
-    pageTitle.textContent = "Settings";
+    setTitle("Settings");
     settingsBtn.hidden = true;
     backBtn.hidden = false;
+    backTo = lastTab;
     highlightTab(null);
     return;
   }
 
   const section = SECTIONS.find((s) => s.id === id) || SECTIONS[0];
   lastTab = section.id;
-  renderPlaceholder(section);
-  pageTitle.textContent = section.title;
-  settingsBtn.hidden = false;
-  backBtn.hidden = true;
+  setTitle(section.title);
+  // On a sub-page, show the back arrow (one level up) instead of the gear
+  const isSubPage = params.length > 0;
+  settingsBtn.hidden = isSubPage;
+  backBtn.hidden = !isSubPage;
+  backTo = [section.id, ...params.slice(0, -1)].join("/");
   highlightTab(section.id);
-  window.scrollTo(0, 0);
+
+  if (section.render) section.render(screen, params);
+  else renderPlaceholder(section);
 }
 
 function highlightTab(id) {
@@ -113,7 +127,7 @@ function renderPlaceholder(section) {
 }
 
 settingsBtn.addEventListener("click", () => go("settings"));
-backBtn.addEventListener("click", () => go(lastTab));
+backBtn.addEventListener("click", () => go(backTo));
 window.addEventListener("hashchange", () => {
   if (signedIn) showScreen();
 });
@@ -303,7 +317,8 @@ if ("serviceWorker" in navigator) {
 // ---------- Start ----------
 applyTheme();
 
-(async function start() {
+// Wait until every script (meals.js etc.) has loaded, then open the app
+window.addEventListener("DOMContentLoaded", async function start() {
   // Before the database is connected, the app just opens (as in stage 1)
   if (!DB.client) {
     enterApp(null);
@@ -312,4 +327,4 @@ applyTheme();
   const user = await DB.currentUser();
   if (user) enterApp(user);
   else showSignIn();
-})();
+});
