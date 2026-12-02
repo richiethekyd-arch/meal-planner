@@ -303,6 +303,44 @@ function renderSettings() {
   }
 }
 
+// ---------- Pick-from-a-list panel ----------
+// Slides up from the bottom (easy to reach one-handed).
+// Resolves with the chosen id, null for "clear", or undefined if closed without choosing.
+function pickFrom({ title, options, selected = null, clearLabel = "" }) {
+  return new Promise((resolve) => {
+    const sheet = document.createElement("div");
+    sheet.className = "sheet-backdrop";
+    sheet.innerHTML = `
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+        <div class="sheet-handle"></div>
+        <h2>${escapeHtml(title)}</h2>
+        <div class="sheet-options">
+          ${options
+            .map(
+              (o) => `<button class="sheet-option" data-id="${escapeHtml(o.id)}" aria-pressed="${o.id === selected}">
+                <span>${escapeHtml(o.label)}</span>${o.id === selected ? '<span class="tick">✓</span>' : ""}</button>`
+            )
+            .join("")}
+          ${options.length === 0 ? `<p class="muted sheet-empty">Nothing to choose yet.</p>` : ""}
+        </div>
+        ${clearLabel ? `<button class="sheet-option sheet-clear" data-id="">${escapeHtml(clearLabel)}</button>` : ""}
+      </div>`;
+
+    function close(value) {
+      sheet.classList.remove("open");
+      setTimeout(() => sheet.remove(), 200);
+      resolve(value);
+    }
+    sheet.addEventListener("click", (event) => {
+      const option = event.target.closest(".sheet-option");
+      if (option) close(option.dataset.id || null);
+      else if (event.target === sheet) close(undefined);
+    });
+    document.body.appendChild(sheet);
+    requestAnimationFrame(() => sheet.classList.add("open"));
+  });
+}
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }

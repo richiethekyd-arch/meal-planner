@@ -3,7 +3,7 @@
 // It always tries the internet first, so new versions show up straight away,
 // and only uses the saved copy when there's no signal.
 
-const CACHE = "meal-planner-v3";
+const CACHE = "meal-planner-v4";
 
 // Supabase's add-on, loaded from a public library site
 const SUPABASE_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
@@ -16,6 +16,7 @@ const FILES = [
   "js/db.js",
   "js/app.js",
   "js/meals.js",
+  "js/week.js",
   SUPABASE_LIB,
   "manifest.webmanifest",
   "icons/icon-192.png",
