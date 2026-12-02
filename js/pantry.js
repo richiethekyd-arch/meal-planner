@@ -1,0 +1,367 @@
+// pantry.js
+// The Pantry tab: what's in the pantry, fridge and freezer, a page for each item,
+// adding items, and the quick Sunday stock take.
+// Nothing is ever taken off automatically: amounts only change when you update them.
+
+const Pantry = (() => {
+  const PLACES = [
+    { id: "pantry", label: "Pantry" },
+    { id: "fridge", label: "Fridge" },
+    { id: "freezer", label: "Freezer" },
+  ];
+
+  // Best guesses for where the starting ingredients live (easy to change on each item)
+  const STARTER_PLACES = {
+    fridge: ["Greek yoghurt", "Cheese slices", "Mustard", "Pickles", "Coleslaw mix", "Tomato", "Lettuce", "Spinach",
+      "Grated carrot", "Salad bag", "Fresh pasta", "Skinless chicken thighs", "Chicken breast", "Lean beef mince (5%)",
+      "Lean steak", "Eggs", "Apples", "Berries"],
+    freezer: ["Frozen veg"],
+    pantry: ["Burger buns", "Butter chicken packet", "Indian-flavoured canned tomatoes", "Rice", "Pasta", "Canned tomatoes",
+      "Stir-fry sauce", "Tomato pasta sauce", "Onion", "Kumara", "Oats", "English muffins", "Tuna", "Crackers"],
+  };
+  const BASICS = ["Salt", "Pepper", "Oil"];
+
+  // ---------- Starting setup (once only) ----------
+  async function seedIfNeeded() {
+    const db = DB.client;
+    const user = await DB.currentUser();
+    const { data: profile } = await db.from("profile").select("settings").eq("user_id", user.id).maybeSingle();
+    const settings = (profile && profile.settings) || {};
+    if (settings.pantrySeeded) return;
+
+    const d = await Meals.load();
+    const countdown = d.shops.find((s) => s.name === "Countdown");
+    for (const name of BASICS) {
+      if (!d.ingredients.some((i) => i.name.toLowerCase() === name.toLowerCase())) {
+        const { error } = await db.from("ingredients").insert({ name, unit: "", shop_id: countdown ? countdown.id : null, storage: "pantry" });
+        if (error) throw error;
+      }
+    }
+    for (const [place, names] of Object.entries(STARTER_PLACES)) {
+      const ids = d.ingredients.filter((i) => names.includes(i.name) && !i.storage).map((i) => i.id);
+      if (ids.length) {
+        const { error } = await db.from("ingredients").update({ storage: place }).in("id", ids);
+        if (error) throw error;
+      }
+    }
+    await db.from("profile").upsert({ user_id: user.id, settings: { ...settings, pantrySeeded: true } });
+    await Meals.load(true);
+  }
+
+  // ---------- Loading ----------
+  let seeding = null;
+  async function load() {
+    if (!seeding) seeding = seedIfNeeded().catch((e) => { seeding = null; throw e; });
+    await seeding;
+    const [d, stock, profile] = await Promise.all([
+      Meals.load(),
+      DB.client.from("current_stock").select("*"),
+      DB.client.from("profile").select("settings").maybeSingle(),
+    ]);
+    if (stock.error) throw stock.error;
+    return {
+      ...d,
+      stock: Object.fromEntries(stock.data.map((s) => [s.ingredient_id, s])),
+      lastStockTake: profile.data && profile.data.settings && profile.data.settings.lastStockTake,
+    };
+  }
+
+  async function withData(screen, draw) {
+    const route = location.hash;
+    screen.innerHTML = `<p class="loading">Loading…</p>`;
+    try {
+      const d = await load();
+      if (location.hash === route) draw(d);
+    } catch (error) {
+      if (location.hash !== route) return;
+      screen.innerHTML = `<div class="card empty"><h2>Couldn't load the pantry</h2>
+        <p>${/fetch|network/i.test(error.message || "") ? "No internet connection. Try again when you have signal." : escapeHtml(error.message)}</p></div>`;
+    }
+  }
+
+  // ---------- Helpers ----------
+  const tracked = (d) => d.ingredients.filter((i) => i.storage);
+  function amountText(qty, unit) {
+    if (qty === null || qty === undefined) return "";
+    const n = Number(qty);
+    const shown = Number.isInteger(n) ? String(n) : String(+n.toFixed(2));
+    return unit ? `${shown} ${unit}` : shown;
+  }
+  function when(iso) {
+    return new Date(iso).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" });
+  }
+  // How much the − and + buttons change an amount, based on the unit
+  function stepFor(unit) {
+    const u = (unit || "").toLowerCase();
+    if (u === "g" || u === "ml") return 100;
+    if (u === "kg" || u === "l") return 0.5;
+    return 1;
+  }
+  const CHEVRON = '<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+
+  // ---------- Pantry list ----------
+  function renderList(screen) {
+    withData(screen, (d) => {
+      const items = tracked(d);
+      const groups = PLACES.map((place) => {
+        const here = items.filter((i) => i.storage === place.id);
+        if (!here.length) return "";
+        return `<div class="section-label">${place.label}</div>
+          <div class="card list">${here
+            .map((i) => {
+              const s = d.stock[i.id];
+              const amount = s ? amountText(s.quantity, i.unit) : "";
+              const out = s && Number(s.quantity) === 0;
+              return `<a class="list-row" href="#pantry/${i.id}">
+                <span class="list-text"><strong>${escapeHtml(i.name)}</strong></span>
+                <span class="stock-value ${!s ? "muted" : out ? "is-out" : ""}">${!s ? "Not counted" : out ? "None" : escapeHtml(amount)}</span>
+                ${CHEVRON}</a>`;
+            })
+            .join("")}</div>`;
+      }).join("");
+
+      screen.innerHTML = `
+        <a class="card take-card" href="#pantry/take">
+          <span class="list-text"><strong>Sunday stock take</strong>
+            <small>${d.lastStockTake ? `Last done ${when(d.lastStockTake)}` : "Not done yet"}</small></span>
+          <span class="take-go">Start</span>
+        </a>
+        ${groups || `<div class="card empty"><h2>Nothing in the pantry yet</h2><p>Tap + to add an item.</p></div>`}
+        <a class="fab" href="#pantry/new" aria-label="Add a pantry item">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </a>`;
+    });
+  }
+
+  // ---------- Stock take ----------
+  function renderTake(screen) {
+    withData(screen, (d) => {
+      setTitle("Stock take");
+      const items = tracked(d);
+      const groups = PLACES.map((place) => {
+        const here = items.filter((i) => i.storage === place.id);
+        if (!here.length) return "";
+        return `<div class="section-label">${place.label}</div>
+          <div class="card list">${here
+            .map((i) => {
+              const s = d.stock[i.id];
+              const value = s ? amountText(s.quantity, "") : "";
+              return `<div class="take-row" data-id="${i.id}" data-step="${stepFor(i.unit)}">
+                <span class="list-text"><strong>${escapeHtml(i.name)}</strong>
+                  <small>${i.unit ? escapeHtml(i.unit) : "no unit set"}</small></span>
+                <div class="stepper">
+                  <button type="button" class="step-btn" data-dir="-1" aria-label="Less ${escapeHtml(i.name)}">−</button>
+                  <input class="step-input" inputmode="decimal" value="${value}" placeholder="0" aria-label="${escapeHtml(i.name)} amount">
+                  <button type="button" class="step-btn" data-dir="1" aria-label="More ${escapeHtml(i.name)}">+</button>
+                </div>
+              </div>`;
+            })
+            .join("")}</div>`;
+      }).join("");
+
+      screen.innerHTML = `
+        <p class="hint take-hint">Check each item and set how much you have. Blank counts as none.</p>
+        ${groups || `<div class="card empty"><h2>Nothing to count</h2><p>Add items to the pantry first.</p></div>`}
+        <p class="error" id="take-error" role="alert"></p>
+        <div class="save-bar"><button class="btn btn-primary" id="save-take">Save stock take</button></div>`;
+
+      screen.querySelectorAll(".take-row").forEach((row) => {
+        const input = row.querySelector(".step-input");
+        const step = Number(row.dataset.step);
+        row.querySelectorAll(".step-btn").forEach((btn) =>
+          btn.addEventListener("click", () => {
+            const now = Number((input.value || "0").replace(",", ".")) || 0;
+            const next = Math.max(0, +(now + step * Number(btn.dataset.dir)).toFixed(2));
+            input.value = String(next);
+          })
+        );
+      });
+
+      document.getElementById("save-take").addEventListener("click", async (event) => {
+        const errorBox = document.getElementById("take-error");
+        const rows = [...screen.querySelectorAll(".take-row")].map((row) => ({
+          id: row.dataset.id,
+          name: row.querySelector("strong").textContent,
+          text: row.querySelector(".step-input").value.trim().replace(",", "."),
+        }));
+        const bad = rows.find((r) => r.text && (isNaN(Number(r.text)) || Number(r.text) < 0));
+        if (bad) {
+          errorBox.textContent = `The amount for ${bad.name} needs to be a number, like 2 or 0.5.`;
+          return;
+        }
+        const button = event.currentTarget;
+        button.disabled = true;
+        button.textContent = "Saving…";
+        const now = new Date().toISOString();
+        const { error } = await DB.client.from("stock_counts").insert(
+          rows.map((r) => ({ ingredient_id: r.id, quantity: r.text ? Number(r.text) : 0, counted_at: now }))
+        );
+        if (error) {
+          errorBox.textContent = /fetch|network/i.test(error.message || "")
+            ? "No internet connection, so it wasn't saved. Try again when you have signal."
+            : error.message;
+          button.disabled = false;
+          button.textContent = "Save stock take";
+          return;
+        }
+        const user = await DB.currentUser();
+        const { data: profile } = await DB.client.from("profile").select("settings").eq("user_id", user.id).maybeSingle();
+        await DB.client.from("profile").upsert({
+          user_id: user.id,
+          settings: { ...((profile && profile.settings) || {}), lastStockTake: now },
+        });
+        go("pantry");
+      });
+    });
+  }
+
+  // ---------- One item (also used to add a new one) ----------
+  function renderItem(screen, id) {
+    withData(screen, async (d) => {
+      const item = id ? d.ingredients.find((i) => i.id === id) : null;
+      if (id && !item) {
+        screen.innerHTML = `<div class="card empty"><h2>Item not found</h2></div>`;
+        return;
+      }
+      setTitle(item ? item.name : "Add item");
+      const s = item ? d.stock[item.id] : null;
+
+      let history = [];
+      if (item) {
+        const res = await DB.client
+          .from("stock_counts")
+          .select("quantity, counted_at")
+          .eq("ingredient_id", item.id)
+          .order("counted_at", { ascending: false })
+          .limit(8);
+        history = res.data || [];
+      }
+
+      const shopOptions = d.shops
+        .map((sh) => `<option value="${sh.id}" ${item && item.shop_id === sh.id ? "selected" : ""}>${escapeHtml(sh.name)}</option>`)
+        .join("") + `<option value="" ${item && !item.shop_id ? "selected" : ""}>No shop</option>`;
+      const untracked = d.ingredients.filter((i) => !i.storage);
+      const place = item ? item.storage || "pantry" : "pantry";
+
+      screen.innerHTML = `
+        <form id="item-form" novalidate>
+          <label class="field"><span>Name</span>
+            <input name="name" value="${escapeHtml(item ? item.name : "")}" ${item ? "" : 'list="untracked-names"'} placeholder="e.g. Soy sauce" autocomplete="off">
+          </label>
+          <div class="field"><span>Kept in</span>
+            <div class="segmented" role="group" aria-label="Kept in">
+              ${PLACES.map((p) => `<button type="button" data-place="${p.id}" aria-pressed="${p.id === place}">${p.label}</button>`).join("")}
+            </div>
+          </div>
+          <div class="two-col">
+            <label class="field"><span>Amount you have</span>
+              <input name="amount" inputmode="decimal" value="${s ? amountText(s.quantity, "") : ""}" placeholder="Not counted">
+            </label>
+            <label class="field"><span>Unit</span>
+              <input name="unit" list="unit-list-p" value="${escapeHtml(item ? item.unit : "")}" placeholder="e.g. g, can" autocomplete="off" autocapitalize="off">
+            </label>
+          </div>
+          <label class="field"><span>Shop</span><select name="shop">${shopOptions}</select></label>
+          ${item ? `<p class="hint">The unit and shop are shared with every meal that uses this.</p>` : ""}
+          <p class="error" id="item-error" role="alert"></p>
+          <button type="submit" class="btn btn-primary">Save</button>
+          ${item ? `<button type="button" class="btn btn-quiet top-gap" id="untrack">Remove from pantry</button>` : ""}
+        </form>
+        ${history.length ? `<div class="section-label">History</div><div class="card">${history
+          .map((h) => `<div class="ing-row"><span>${when(h.counted_at)}</span><span>${escapeHtml(amountText(h.quantity, item.unit))}</span></div>`)
+          .join("")}</div>` : ""}
+        <datalist id="untracked-names">${untracked.map((i) => `<option value="${escapeHtml(i.name)}">`).join("")}</datalist>
+        <datalist id="unit-list-p">${["g", "kg", "ml", "L", "each", "pack", "can", "jar", "bag", "bottle", "bunch"].map((u) => `<option value="${u}">`).join("")}</datalist>`;
+
+      const form = document.getElementById("item-form");
+      let chosenPlace = place;
+      form.querySelectorAll("[data-place]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          chosenPlace = btn.dataset.place;
+          form.querySelectorAll("[data-place]").forEach((b) => b.setAttribute("aria-pressed", b === btn));
+        })
+      );
+      // Adding: picking an existing ingredient fills in its unit and shop
+      if (!item) {
+        form.name.addEventListener("change", () => {
+          const known = d.ingredients.find((i) => i.name.toLowerCase() === form.name.value.trim().toLowerCase());
+          if (known) {
+            form.unit.value = known.unit;
+            form.shop.value = known.shop_id || "";
+          }
+        });
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const errorBox = document.getElementById("item-error");
+        const name = form.name.value.trim();
+        const amountText_ = form.amount.value.trim().replace(",", ".");
+        if (!name) return (errorBox.textContent = "Give the item a name.");
+        if (amountText_ && (isNaN(Number(amountText_)) || Number(amountText_) < 0)) {
+          return (errorBox.textContent = "The amount needs to be a number, like 2 or 0.5.");
+        }
+        const clash = d.ingredients.find((i) => i.name.toLowerCase() === name.toLowerCase() && (!item || i.id !== item.id));
+        if (item && clash) return (errorBox.textContent = `There's already an ingredient called ${clash.name}.`);
+
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        button.textContent = "Saving…";
+        try {
+          const fields = { name, unit: form.unit.value.trim(), shop_id: form.shop.value || null, storage: chosenPlace };
+          let ingredientId;
+          const existing = item || clash; // adding an ingredient that's already in a meal
+          if (existing) {
+            const { error } = await DB.client.from("ingredients").update(fields).eq("id", existing.id);
+            if (error) throw error;
+            ingredientId = existing.id;
+          } else {
+            const { data: created, error } = await DB.client.from("ingredients").insert(fields).select().single();
+            if (error) throw error;
+            ingredientId = created.id;
+          }
+          // Record the amount if it's new or changed
+          const before = d.stock[ingredientId];
+          const changed = amountText_ !== "" && (!before || Number(before.quantity) !== Number(amountText_));
+          if (changed) {
+            const { error } = await DB.client.from("stock_counts").insert({ ingredient_id: ingredientId, quantity: Number(amountText_) });
+            if (error) throw error;
+          }
+          await Meals.load(true);
+          go("pantry");
+        } catch (error) {
+          errorBox.textContent = /fetch|network/i.test(error.message || "")
+            ? "No internet connection, so it wasn't saved."
+            : error.message;
+          button.disabled = false;
+          button.textContent = "Save";
+        }
+      });
+
+      const untrack = document.getElementById("untrack");
+      if (untrack) {
+        untrack.addEventListener("click", async () => {
+          if (!confirm(`Remove ${item.name} from the pantry? It stays in your meals, and its history is kept.`)) return;
+          const { error } = await DB.client.from("ingredients").update({ storage: "" }).eq("id", item.id);
+          if (error) return (document.getElementById("item-error").textContent = error.message);
+          await Meals.load(true);
+          go("pantry");
+        });
+      }
+    });
+  }
+
+  // ---------- Which page to show ----------
+  function render(screen, params) {
+    const [first] = params;
+    if (first === "take") renderTake(screen);
+    else if (first === "new") renderItem(screen, null);
+    else if (first) renderItem(screen, first);
+    else renderList(screen);
+  }
+
+  return { render, load };
+})();
+
+// Plug the Pantry screens into the Pantry tab
+SECTIONS.find((s) => s.id === "pantry").render = Pantry.render;
