@@ -506,6 +506,57 @@ button.list-row {
 
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
+/* ---------- Shopping ---------- */
+.shop-summary { display: flex; flex-direction: column; gap: 10px; }
+.shop-summary > div:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.shop-summary small { color: var(--muted); white-space: nowrap; }
+.progress { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.2s; }
+.offline-note { color: var(--warm); margin: 0 4px 8px; }
+
+.shop-label { display: flex; justify-content: space-between; }
+.shop-item { min-height: 64px; }
+.tickbox {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  display: grid;
+  place-items: center;
+}
+.is-ticked .tickbox { background: var(--accent); border-color: var(--accent); }
+.is-ticked .tickbox::after {
+  content: "";
+  width: 8px;
+  height: 14px;
+  margin-top: -3px;
+  border: solid #fff;
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+.is-ticked .list-text strong,
+.is-ticked .stock-value { text-decoration: line-through; color: var(--muted); }
+
+.in-stock summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.in-stock[open] summary { margin-bottom: 8px; }
+
+/* Shops in Settings */
+.shop-rows .row { align-items: center; padding: 4px 0; }
+.shop-edit input {
+  flex: 1;
+  min-height: 48px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+}
+.shop-edit input:focus { outline: none; }
+.shop-edit .icon-btn svg { width: 20px; height: 20px; }
+#add-shop { color: var(--accent); }
+
 /* ---------- Pick-from-a-list panel ---------- */
 .sheet-backdrop {
   position: fixed;

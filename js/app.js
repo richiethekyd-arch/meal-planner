@@ -276,6 +276,7 @@ function renderSettings() {
     ${
       DB.client
         ? `
+    <div id="shops-settings"></div>
     <div class="section-label">Account</div>
     <div class="card rows">
       <div class="row"><span>Signed in as</span><strong>${escapeHtml(currentEmail)}</strong></div>
@@ -293,14 +294,99 @@ function renderSettings() {
     });
   });
 
+  if (DB.client && signedIn) renderShopSettings();
+
   const signOutBtn = document.getElementById("sign-out");
   if (signOutBtn) {
     signOutBtn.addEventListener("click", async () => {
       await DB.signOut();
+      try {
+        localStorage.removeItem("shopping-list");
+        localStorage.removeItem("shopping-pending");
+      } catch (e) {}
       location.hash = "";
       showSignIn();
     });
   }
+}
+
+// ---------- Shops (in Settings) ----------
+// Add, rename or remove the shops the shopping list is grouped by.
+async function renderShopSettings() {
+  const box = document.getElementById("shops-settings");
+  if (!box) return;
+  let d;
+  try {
+    d = await Meals.load();
+  } catch (error) {
+    box.innerHTML = `<div class="section-label">Shops</div><p class="hint">Couldn't load shops right now.</p>`;
+    return;
+  }
+  if (!document.body.contains(box)) return;
+
+  box.innerHTML = `
+    <div class="section-label">Shops</div>
+    <div class="card rows shop-rows">
+      ${d.shops
+        .map(
+          (s) => `<div class="row shop-edit" data-id="${s.id}">
+            <input value="${escapeHtml(s.name)}" aria-label="Shop name" autocomplete="off">
+            <button class="icon-btn remove-shop" aria-label="Remove ${escapeHtml(s.name)}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </div>`
+        )
+        .join("")}
+      <div class="row shop-edit">
+        <input id="new-shop" placeholder="Add a shop" autocomplete="off" aria-label="New shop name">
+        <button class="icon-btn" id="add-shop" aria-label="Add shop">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="hint" id="shop-msg">Tap a name to rename it. The shopping list follows this order.</p>`;
+
+  const message = (text) => (document.getElementById("shop-msg").textContent = text);
+  const done = async (text) => {
+    await Meals.load(true);
+    renderShopSettings().then(() => message(text));
+  };
+
+  box.querySelectorAll(".shop-edit[data-id]").forEach((row) => {
+    const shop = d.shops.find((s) => s.id === row.dataset.id);
+    const input = row.querySelector("input");
+    input.addEventListener("change", async () => {
+      const name = input.value.trim();
+      if (!name) return (input.value = shop.name);
+      const { error } = await DB.client.from("shops").update({ name }).eq("id", shop.id);
+      if (error) return message(`Couldn't rename: ${error.message}`);
+      done(`Renamed to ${name}.`);
+    });
+    row.querySelector(".remove-shop").addEventListener("click", async () => {
+      const count = d.ingredients.filter((i) => i.shop_id === shop.id).length;
+      const warning = count
+        ? `Remove ${shop.name}? Its ${count} ingredient${count === 1 ? "" : "s"} will show under "No shop" until you give them a new one.`
+        : `Remove ${shop.name}?`;
+      if (!confirm(warning)) return;
+      const { error } = await DB.client.from("shops").delete().eq("id", shop.id);
+      if (error) return message(`Couldn't remove: ${error.message}`);
+      done(`Removed ${shop.name}.`);
+    });
+  });
+
+  const addShop = async () => {
+    const input = document.getElementById("new-shop");
+    const name = input.value.trim();
+    if (!name) return input.focus();
+    const position = d.shops.reduce((max, s) => Math.max(max, s.position), -1) + 1;
+    const { error } = await DB.client.from("shops").insert({ name, position });
+    if (error) return message(`Couldn't add: ${error.message}`);
+    done(`Added ${name}.`);
+  };
+  document.getElementById("add-shop").addEventListener("click", addShop);
+  document.getElementById("new-shop").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") addShop();
+  });
 }
 
 // ---------- Pick-from-a-list panel ----------
