@@ -27,7 +27,7 @@ Add things as you use the app: just tell Claude and it will add them here.
 - ~~Check for similar items when adding.~~ Done: adding a pantry item (Pantry tab or stock take) or a new ingredient in a meal asks "Is X the same as…?" with the close matches. Original: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
   - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
 
-- ~~Stock take: edit an item from the stock take list.~~ Done: tap a name to rename / change unit or place; "+ Add an item" adds new ones. (Choosing which meals use a split item is still to do.) Original: (e.g. rename "Onion" to "Brown onion", or add "Red onion" as a separate item), without leaving and losing the counts entered so far.
+- ~~Stock take: edit an item from the stock take list.~~ Done: tap a name to rename / change unit or place; "+ Add an item" adds new ones. Splitting an item (e.g. Onion into Brown and Red onion, choosing which meals use which) done too: Pantry item page → "Split into two items". Original: (e.g. rename "Onion" to "Brown onion", or add "Red onion" as a separate item), without leaving and losing the counts entered so far.
   - Today you can rename from the Pantry tab item page, but not mid stock take.
   - Renaming changes it in every meal too. Splitting one item into two (brown and red onion) would also need a way to choose which meals use which.
 

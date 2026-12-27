@@ -817,3 +817,8 @@ form.sheet { overflow-y: auto; }
 }
 .ok-text { color: var(--accent); }
 #reminder-settings .btn { margin-top: 8px; }
+
+/* ---------- Pantry: split an item ---------- */
+.split-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.split-row:last-child { border-bottom: none; }
+a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }

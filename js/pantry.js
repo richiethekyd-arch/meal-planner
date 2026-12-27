@@ -483,6 +483,7 @@ const Pantry = (() => {
           ${item ? `<p class="hint">The unit and shop are shared with every meal that uses this.</p>` : ""}
           <p class="error" id="item-error" role="alert"></p>
           <div class="save-bar"><button type="submit" class="btn btn-primary">Save</button></div>
+          ${item ? `<a class="btn btn-soft top-gap" href="#pantry/${item.id}/split">Split into two items</a>` : ""}
           ${item ? `<button type="button" class="btn btn-quiet top-gap" id="untrack">Remove from pantry</button>` : ""}
         </form>
         ${history.length ? `<div class="section-label">History</div><div class="card">${history
@@ -726,12 +727,112 @@ const Pantry = (() => {
     return null;
   }
 
+  // ---------- Split one item into two (e.g. Onion -> Brown onion + Red onion) ----------
+  // Makes a second item with the same unit, shop and place, then you choose
+  // which meals use which. The first item keeps its stock history.
+  function renderSplit(screen, id) {
+    withData(screen, (d) => {
+      const item = d.ingredients.find((i) => i.id === id);
+      if (!item) {
+        screen.innerHTML = `<div class="card empty"><h2>Item not found</h2></div>`;
+        return;
+      }
+      setTitle(`Split ${item.name}`);
+      const meals = d.meals.filter((m) => m.meal_ingredients.some((mi) => mi.ingredient_id === item.id));
+
+      screen.innerHTML = `
+        <form id="split-form" novalidate>
+          <p class="hint">Turn one item into two, then choose which meals use which.</p>
+          <div class="two-col">
+            <label class="field"><span>First item</span>
+              <input name="first" value="${escapeHtml(item.name)}" autocomplete="off"></label>
+            <label class="field"><span>Second item</span>
+              <input name="second" placeholder="e.g. Red onion" autocomplete="off"></label>
+          </div>
+          <p class="hint">E.g. rename "Onion" to "Brown onion", and add "Red onion". The first keeps its stock; count the second at the next stock take.</p>
+          ${meals.length ? `<div class="section-label">Which meals use which</div>
+          <div class="card list">${meals
+            .map(
+              (m) => `<div class="split-row" data-meal="${m.id}">
+                <span class="list-text"><strong>${escapeHtml(m.name)}</strong></span>
+                <div class="segmented small" role="group" aria-label="${escapeHtml(m.name)}">
+                  <button type="button" data-pick="first" aria-pressed="true">First</button>
+                  <button type="button" data-pick="second" aria-pressed="false">Second</button>
+                </div></div>`
+            )
+            .join("")}</div>` : `<p class="hint">No meals use ${escapeHtml(item.name)} yet.</p>`}
+          <p class="error" id="split-error" role="alert"></p>
+          <div class="save-bar"><button type="submit" class="btn btn-primary">Split</button></div>
+        </form>`;
+
+      const form = document.getElementById("split-form");
+      // Show the actual names on the meal buttons as you type
+      const label = () => {
+        const a = form.first.value.trim() || "First";
+        const b = form.second.value.trim() || "Second";
+        form.querySelectorAll('[data-pick="first"]').forEach((x) => (x.textContent = a));
+        form.querySelectorAll('[data-pick="second"]').forEach((x) => (x.textContent = b));
+      };
+      form.first.addEventListener("input", label);
+      form.second.addEventListener("input", label);
+      form.querySelectorAll(".split-row").forEach((row) =>
+        row.querySelectorAll("[data-pick]").forEach((btn) =>
+          btn.addEventListener("click", () =>
+            row.querySelectorAll("[data-pick]").forEach((b) => b.setAttribute("aria-pressed", b === btn))
+          )
+        )
+      );
+      guardLeaving(form, `the split of ${item.name}`);
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const errorBox = document.getElementById("split-error");
+        const first = form.first.value.trim();
+        const second = form.second.value.trim();
+        if (!first || !second) return (errorBox.textContent = "Give both items a name.");
+        if (first.toLowerCase() === second.toLowerCase()) return (errorBox.textContent = "The two names need to be different.");
+        const taken = (name, except) => d.ingredients.find((i) => i.id !== except && i.name.toLowerCase() === name.toLowerCase());
+        if (taken(first, item.id)) return (errorBox.textContent = `There's already an item called ${taken(first, item.id).name}.`);
+        if (taken(second, null)) return (errorBox.textContent = `There's already an item called ${taken(second, null).name}. Use Tidy up to merge items instead.`);
+
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        button.textContent = "Splitting…";
+        try {
+          const db = DB.client;
+          if (first !== item.name) {
+            const { error } = await db.from("ingredients").update({ name: first }).eq("id", item.id);
+            if (error) throw error;
+          }
+          const copy = { name: second, unit: item.unit, shop_id: item.shop_id, storage: item.storage };
+          for (const f of ["pack_size", "pack_name", "keep_at_least"]) if (item[f] !== undefined) copy[f] = item[f];
+          const { data: created, error } = await db.from("ingredients").insert(copy).select().single();
+          if (error) throw error;
+          const moving = [...form.querySelectorAll('.split-row [data-pick="second"][aria-pressed="true"]')].map(
+            (b) => b.closest(".split-row").dataset.meal
+          );
+          if (moving.length) {
+            const res = await db.from("meal_ingredients").update({ ingredient_id: created.id }).eq("ingredient_id", item.id).in("meal_id", moving);
+            if (res.error) throw res.error;
+          }
+          await Meals.load(true);
+          savedAndGo("pantry");
+        } catch (error) {
+          errorBox.textContent = /fetch|network/i.test(error.message || "") ? "No internet connection, so it wasn't split." : error.message;
+          button.disabled = false;
+          button.textContent = "Split";
+        }
+      });
+    });
+  }
+
   // ---------- Which page to show ----------
   function render(screen, params) {
     const [first] = params;
     if (first === "take") renderTake(screen);
     else if (first === "tidy") renderTidy(screen);
     else if (first === "new") renderItem(screen, null);
+    else if (first && params[1] === "split") renderSplit(screen, first);
     else if (first) renderItem(screen, first);
     else renderList(screen);
   }
