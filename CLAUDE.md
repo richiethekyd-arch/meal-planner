@@ -68,7 +68,7 @@ Richard does not write code. You build the app and explain decisions in plain En
 ### Look and feel
 
 - Clean and minimal, with some colour
-- Bottom tabs: Week, Meals, Shopping, Pantry. Settings is reached from a gear icon.
+- Bottom tabs: Week, Pantry, Shopping, Meals (the order of the weekly routine; Meals is the library, so it's last). Settings is reached from a gear icon.
 - Easy to use one-handed in a shop: large tap targets, important actions within thumb reach
 
 ## Build stages

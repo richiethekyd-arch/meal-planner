@@ -5,7 +5,7 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 ## From using the app
 
-_Nothing yet. Use it for a week or two: fill in amounts, plan a week, do a shop with the list._
+- ~~Tab order should follow the routine: Week, Pantry, Shopping, then Meals last (Meals is more like setup).~~ Done 27 Dec.
 
 ## Small things Claude noticed while building
 

@@ -22,12 +22,14 @@ const SECTIONS = [
     blurb: "Pick dinners for each day, Monday to Sunday, and set your weekly staples.",
     stage: 4,
   },
+  // Tabs follow the weekly routine: plan the week, stock take, shop.
+  // Meals is last because it's the library you set up, not part of the routine.
   {
-    id: "meals",
-    title: "Meals",
-    icon: ICONS.meals,
-    blurb: "Your library of breakfasts, lunches, dinners and snacks, with ingredients and recipes.",
-    stage: 3,
+    id: "pantry",
+    title: "Pantry",
+    icon: ICONS.pantry,
+    blurb: "What's in the pantry and fridge, updated at the Sunday stock take.",
+    stage: 5,
   },
   {
     id: "shopping",
@@ -37,11 +39,11 @@ const SECTIONS = [
     stage: 6,
   },
   {
-    id: "pantry",
-    title: "Pantry",
-    icon: ICONS.pantry,
-    blurb: "What's in the pantry and fridge, updated at the Sunday stock take.",
-    stage: 5,
+    id: "meals",
+    title: "Meals",
+    icon: ICONS.meals,
+    blurb: "Your library of breakfasts, lunches, dinners and snacks, with ingredients and recipes.",
+    stage: 3,
   },
 ];
 
