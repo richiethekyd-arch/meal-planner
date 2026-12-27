@@ -10,7 +10,7 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Note: neither site lets other apps add things to your online trolley, so a one-tap "order" isn't possible.
   - What is possible: a "Copy list" or "Share" button that gives you the list as plain text (just that shop's items) to paste into the store's search or shopping list, or to send to yourself.
   - Worth checking what Woolworths' own "lists" feature can take before choosing.
-- Pantry: the stock take card says when the last full stock take was, but not when items were last changed by hand in between. Maybe show "last updated" too. _Review after a week or two: only worth it if you top up the pantry between stock takes._
+- ~~Pantry: show when items were last changed by hand, not just the last stock take.~~ Done: the card shows "Updated by hand …". Original note: the stock take card says when the last full stock take was, but not when items were last changed by hand in between. Maybe show "last updated" too. _Review after a week or two: only worth it if you top up the pantry between stock takes._
 
 - ~~Stock take: quick taps on − or + make the iPhone zoom in.~~ Done (whole app).
 
@@ -27,14 +27,14 @@ Add things as you use the app: just tell Claude and it will add them here.
 - Pantry: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
   - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
 
-- Stock take: edit an item straight from the stock take list (e.g. rename "Onion" to "Brown onion", or add "Red onion" as a separate item), without leaving and losing the counts entered so far.
+- ~~Stock take: edit an item from the stock take list.~~ Done: tap a name to rename / change unit or place; "+ Add an item" adds new ones. (Choosing which meals use a split item is still to do.) Original: (e.g. rename "Onion" to "Brown onion", or add "Red onion" as a separate item), without leaving and losing the counts entered so far.
   - Today you can rename from the Pantry tab item page, but not mid stock take.
   - Renaming changes it in every meal too. Splitting one item into two (brown and red onion) would also need a way to choose which meals use which.
 
-- Stock take status: the card shows "In progress" or "Done this week" (not just "Last done …"), and the button says "Continue" when one is under way.
+- ~~Stock take status and Continue.~~ Done, counts save as you go. Original: the card shows "In progress" or "Done this week" (not just "Last done …"), and the button says "Continue" when one is under way.
   - Needs counts to be kept as you go, so you can leave part-way (or switch from Mac to iPhone) and pick up where you left off. Today, leaving the stock take screen before saving loses what you've entered.
 
-- Stock take starts blank instead of pre-filled with last week's counts, so every item gets a fresh count.
+- ~~Stock take starts blank.~~ Done, with ? markers, "x left to count", last count as a hint, and a warning before saving. Original: starts blank instead of pre-filled with last week's counts, so every item gets a fresh count.
   - Show items not yet counted clearly (e.g. a marker, or "3 left to count"), and before saving, say which ones are still uncounted.
   - Today a blank box is saved as "none", so blank would need to mean "not counted yet" instead.
   - Maybe show last week's count faintly as a hint ("last time: 2") without filling it in.
