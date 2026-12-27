@@ -1,7 +1,7 @@
 {
-  "name": "Meal Planner",
+  "name": "Meals & Shopping",
   "short_name": "Meals",
-  "description": "Plan the week's meals, keep track of the pantry and build the shopping list.",
+  "description": "Plan the week's meals, keep track of food and household supplies, and build the shopping list.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

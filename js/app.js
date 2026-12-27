@@ -147,7 +147,7 @@ function showSignIn(message = "") {
   screen.innerHTML = `
     <form class="signin" id="signin-form" novalidate>
       <img class="signin-logo" src="icons/icon-192.png" alt="">
-      <h2>Meal Planner</h2>
+      <h2>Meals &amp; Shopping</h2>
       <p class="hint">Sign in once on this device.</p>
       <label class="field">
         <span>Email</span>

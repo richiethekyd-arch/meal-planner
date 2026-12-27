@@ -88,6 +88,16 @@ const Shopping = (() => {
       }
     }
 
+    // "Keep at least" levels (e.g. 4 rolls of toilet paper): on top of what meals need
+    for (const ing of d.ingredients) {
+      const keep = Number(ing.keep_at_least);
+      if (!ing.storage || !keep) continue;
+      const entry = needed.get(ing.id) || { total: 0, unknown: false, meals: new Set() };
+      entry.total += keep;
+      entry.keep = keep;
+      needed.set(ing.id, entry);
+    }
+
     // Take off what's in stock. Uses the last count (not the live amount),
     // so the list stays put while you shop and eat through the week.
     const toBuy = [];
@@ -105,6 +115,7 @@ const Shopping = (() => {
         pack_size: ing.pack_size ? Number(ing.pack_size) : null,
         pack_name: ing.pack_name || "",
         meals: [...entry.meals],
+        keep: entry.keep || 0,
         have,
       };
       if (entry.unknown && entry.total === 0) {
@@ -243,6 +254,7 @@ const Shopping = (() => {
               const amount = amountText(i);
               const notes = [
                 i.amount === null ? "amount not set in meals" : i.unknownExtra ? "plus some with no amount set" : i.have > 0 ? `have ${num(i.have)}` : "",
+                i.keep ? `keeping ${num(i.keep)} spare` : "",
                 packHint(i),
               ].filter(Boolean);
               const isTicked = ticked.has(i.id);

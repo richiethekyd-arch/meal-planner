@@ -1,13 +1,15 @@
 // pantry.js
-// The Pantry tab: what's in the pantry, fridge and freezer, a page for each item,
-// adding items, and the quick Sunday stock take.
-// Nothing is ever taken off automatically: amounts only change when you update them.
+// The Pantry tab: what's in the pantry, fridge, freezer and household cupboard,
+// a page for each item, adding items, and the quick Sunday stock take.
+// Amounts shown are "almost live": the last count, plus what was ticked off the
+// shopping list since, minus dinners ticked as had since (worked out by the database).
 
 const Pantry = (() => {
   const PLACES = [
     { id: "pantry", label: "Pantry" },
     { id: "fridge", label: "Fridge" },
     { id: "freezer", label: "Freezer" },
+    { id: "household", label: "Household" },
   ];
 
   // Best guesses for where the starting ingredients live (easy to change on each item)
@@ -441,7 +443,7 @@ const Pantry = (() => {
       screen.innerHTML = `
         <form id="item-form" novalidate>
           <label class="field"><span>Name</span>
-            <input name="name" value="${escapeHtml(item ? item.name : "")}" ${item ? "" : 'list="untracked-names"'} placeholder="e.g. Soy sauce" autocomplete="off">
+            <input name="name" value="${escapeHtml(item ? item.name : "")}" ${item ? "" : 'list="untracked-names"'} placeholder="e.g. Soy sauce, Toilet paper" autocomplete="off">
           </label>
           <div class="field"><span>Kept in</span>
             <div class="segmented" role="group" aria-label="Kept in">
@@ -467,6 +469,10 @@ const Pantry = (() => {
             </label>
           </div>
           <p class="hint">Optional. The usual pack, in the same unit (e.g. 10 slices per packet, 1000 g per bag). The shopping list shows it as a hint.</p>
+          <label class="field"><span>Keep at least</span>
+            <input name="keep" inputmode="decimal" value="${item && item.keep_at_least != null ? escapeHtml(amountText(item.keep_at_least, "")) : ""}" placeholder="e.g. 4">
+          </label>
+          <p class="hint">Optional. When you have less than this, it goes on the shopping list by itself (e.g. keep at least 4 rolls of toilet paper). On top of what meals need.</p>
           ${item ? `<p class="hint">The unit and shop are shared with every meal that uses this.</p>` : ""}
           <p class="error" id="item-error" role="alert"></p>
           <button type="submit" class="btn btn-primary">Save</button>
@@ -507,6 +513,10 @@ const Pantry = (() => {
         if (packText && (isNaN(Number(packText)) || Number(packText) <= 0)) {
           return (errorBox.textContent = "The usual pack needs to be a number, like 10 or 500.");
         }
+        const keepText = form.keep.value.trim().replace(",", ".");
+        if (keepText && (isNaN(Number(keepText)) || Number(keepText) < 0)) {
+          return (errorBox.textContent = "Keep at least needs to be a number, like 4.");
+        }
         if (amountText_ && (isNaN(Number(amountText_)) || Number(amountText_) < 0)) {
           return (errorBox.textContent = "The amount needs to be a number, like 2 or 0.5.");
         }
@@ -534,6 +544,7 @@ const Pantry = (() => {
             storage: chosenPlace,
             pack_size: packText ? Number(packText) : null,
             pack_name: form.pack_name.value.trim(),
+            keep_at_least: keepText ? Number(keepText) : null,
           };
           let ingredientId;
           const existing = item || clash; // adding an ingredient that's already in a meal

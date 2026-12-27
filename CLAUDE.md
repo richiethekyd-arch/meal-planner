@@ -1,8 +1,8 @@
-# CLAUDE.md – Meal Planner
+# CLAUDE.md – Meals & Shopping (was Meal Planner)
 
 ## About this project
 
-A personal meal planning and shopping app for Richard only. It runs on iPhone (added to the home screen, opening full screen) and on Mac in the browser, with data synced between the two. There are no other users and no sharing.
+A personal meal planning and shopping app for Richard only, covering food and household supplies (toilet paper, soap, cleaning products). It runs on iPhone (added to the home screen, opening full screen) and on Mac in the browser, with data synced between the two. There are no other users and no sharing.
 
 Richard does not write code. You build the app and explain decisions in plain English.
 
@@ -49,7 +49,8 @@ Richard does not write code. You build the app and explain decisions in plain En
 ### Pantry and stock
 
 - Tracks pantry and fridge stock over time, including basics like salt, pepper, oil and sauces
-- Updated by hand at the Sunday stock take. Nothing is deducted automatically.
+- Updated by hand at the Sunday stock take. Between stock takes it's almost live: ticking a shopping item adds it, ticking a dinner as had takes its ingredients off (changed 27 Dec from "nothing is deducted automatically").
+- Household supplies are tracked too (a "Household" place), and any item can have a "keep at least" level that puts it on the shopping list when stock drops below it (added 27 Dec)
 - Each ingredient uses the same unit everywhere (in recipes and in the pantry) so that stock can be taken off the shopping list
 
 ### Reminders
