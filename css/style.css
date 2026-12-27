@@ -473,7 +473,34 @@ button.list-row {
 .stock-value.muted { font-weight: 400; font-size: 0.9rem; }
 .stock-value.is-out { color: var(--warm); }
 
-.take-hint { margin: 0 4px 4px; }
+.take-hint { margin: 12px 4px 4px; }
+.take-card .list-text small + small { margin-top: 2px; }
+/* Stock take card: green when done, orange when in progress, plain when due */
+.take-card.take-state-progress { background: var(--warm-soft); }
+.take-card.take-state-progress .take-go { background: var(--warm); }
+.take-card.take-state-due { background: var(--surface); box-shadow: var(--shadow); }
+/* Progress bar at the top of the stock take */
+.take-progress { display: flex; flex-direction: column; gap: 10px; }
+.take-progress > div:first-child { display: flex; justify-content: space-between; align-items: baseline; }
+.take-progress small { color: var(--muted); }
+
+/* Item name in the stock take is a button (tap to edit) */
+.take-name {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+}
+.take-name strong { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
+/* Not counted yet: orange marker and a ? in the box */
+.take-row.is-uncounted { box-shadow: inset 4px 0 0 var(--warm); }
+.take-row.is-uncounted .step-input { border-color: var(--warm); }
+.take-row.is-uncounted .step-input::placeholder { color: var(--warm); font-weight: 700; }
+
+/* A form inside the slide-up panel */
+.sheet form, form.sheet { gap: 0; }
+form.sheet { overflow-y: auto; }
 .take-row {
   display: flex;
   align-items: center;

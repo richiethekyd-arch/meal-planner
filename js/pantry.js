@@ -53,17 +53,32 @@ const Pantry = (() => {
   async function load() {
     if (!seeding) seeding = seedIfNeeded().catch((e) => { seeding = null; throw e; });
     await seeding;
-    const [d, stock, profile] = await Promise.all([
+    const [d, stock, profile, draft] = await Promise.all([
       Meals.load(),
       DB.client.from("current_stock").select("*"),
       DB.client.from("profile").select("settings").maybeSingle(),
+      DB.client.from("stock_take_draft").select("counts, started_at").maybeSingle(),
     ]);
     if (stock.error) throw stock.error;
+    // If the draft table isn't set up yet, carry on without it
+    const settings = (profile.data && profile.data.settings) || {};
     return {
       ...d,
       stock: Object.fromEntries(stock.data.map((s) => [s.ingredient_id, s])),
-      lastStockTake: profile.data && profile.data.settings && profile.data.settings.lastStockTake,
+      lastStockTake: settings.lastStockTake,
+      lastManualUpdate: settings.lastManualUpdate,
+      draft: draft.error ? null : draft.data, // a stock take in progress, or null
     };
+  }
+
+  // Merges a change into the saved settings
+  async function patchSettings(patch) {
+    const user = await DB.currentUser();
+    const { data: profile } = await DB.client.from("profile").select("settings").eq("user_id", user.id).maybeSingle();
+    await DB.client.from("profile").upsert({
+      user_id: user.id,
+      settings: { ...((profile && profile.settings) || {}), ...patch },
+    });
   }
 
   async function withData(screen, draw) {
@@ -120,11 +135,31 @@ const Pantry = (() => {
             .join("")}</div>`;
       }).join("");
 
+      // Stock take status: in progress, done this week, or due
+      let status;
+      let button = "Start";
+      let state = "due";
+      if (d.draft) {
+        const counted = items.filter((i) => d.draft.counts[i.id] !== undefined).length;
+        status = `In progress · ${counted} of ${items.length} counted`;
+        button = "Continue";
+        state = "progress";
+      } else if (d.lastStockTake && Date.now() - new Date(d.lastStockTake) < 6.5 * 864e5) {
+        status = `Done ${when(d.lastStockTake)}`;
+        state = "done";
+      } else {
+        status = d.lastStockTake ? `Last done ${when(d.lastStockTake)}` : "Not done yet";
+      }
+      const handUpdate =
+        d.lastManualUpdate && (!d.lastStockTake || d.lastManualUpdate > d.lastStockTake)
+          ? `<small>Updated by hand ${when(d.lastManualUpdate)}</small>`
+          : "";
+
       screen.innerHTML = `
-        <a class="card take-card" href="#pantry/take">
+        <a class="card take-card take-state-${state}" href="#pantry/take">
           <span class="list-text"><strong>Sunday stock take</strong>
-            <small>${d.lastStockTake ? `Last done ${when(d.lastStockTake)}` : "Not done yet"}</small></span>
-          <span class="take-go">Start</span>
+            <small>${state === "done" ? "✓ " : ""}${status}</small>${handUpdate}</span>
+          <span class="take-go">${button}</span>
         </a>
         ${groups || `<div class="card empty"><h2>Nothing in the pantry yet</h2><p>Tap + to add an item.</p></div>`}
         <a class="fab" href="#pantry/new" aria-label="Add a pantry item">
@@ -134,24 +169,31 @@ const Pantry = (() => {
   }
 
   // ---------- Stock take ----------
+  // Starts blank. Counts are saved as you go (stock_take_draft), so you can stop
+  // part-way or switch devices. Blank means "not counted yet".
   function renderTake(screen) {
     withData(screen, (d) => {
       setTitle("Stock take");
       const items = tracked(d);
+      const counts = { ...((d.draft && d.draft.counts) || {}) };
+      const startedAt = (d.draft && d.draft.started_at) || new Date().toISOString();
+
       const groups = PLACES.map((place) => {
         const here = items.filter((i) => i.storage === place.id);
         if (!here.length) return "";
         return `<div class="section-label">${place.label}</div>
           <div class="card list">${here
             .map((i) => {
-              const s = d.stock[i.id];
-              const value = s ? amountText(s.quantity, "") : "";
-              return `<div class="take-row" data-id="${i.id}" data-step="${stepFor(i.unit)}">
-                <span class="list-text"><strong>${escapeHtml(i.name)}</strong>
-                  <small>${i.unit ? escapeHtml(i.unit) : "no unit set"}</small></span>
+              const last = d.stock[i.id];
+              const value = counts[i.id] !== undefined ? amountText(counts[i.id], "") : "";
+              return `<div class="take-row ${value === "" ? "is-uncounted" : ""}" data-id="${i.id}" data-step="${stepFor(i.unit)}">
+                <button type="button" class="list-text take-name" aria-label="Edit ${escapeHtml(i.name)}">
+                  <strong>${escapeHtml(i.name)}</strong>
+                  <small>${i.unit ? escapeHtml(i.unit) : "no unit set"}${last ? ` · last ${escapeHtml(amountText(last.quantity, ""))}` : ""}</small>
+                </button>
                 <div class="stepper">
                   <button type="button" class="step-btn" data-dir="-1" aria-label="Less ${escapeHtml(i.name)}">−</button>
-                  <input class="step-input" inputmode="decimal" value="${value}" placeholder="0" aria-label="${escapeHtml(i.name)} amount">
+                  <input class="step-input" inputmode="decimal" value="${value}" placeholder="?" aria-label="${escapeHtml(i.name)} amount">
                   <button type="button" class="step-btn" data-dir="1" aria-label="More ${escapeHtml(i.name)}">+</button>
                 </div>
               </div>`;
@@ -160,10 +202,66 @@ const Pantry = (() => {
       }).join("");
 
       screen.innerHTML = `
-        <p class="hint take-hint">Check each item and set how much you have. Blank counts as none.</p>
+        <div class="card take-progress">
+          <div><strong id="take-count"></strong><small id="take-saved"></small></div>
+          <div class="progress"><span id="take-bar"></span></div>
+        </div>
+        <p class="hint take-hint">Count everything you have. Items still showing ? haven't been counted. Tap a name to edit it.</p>
         ${groups || `<div class="card empty"><h2>Nothing to count</h2><p>Add items to the pantry first.</p></div>`}
+        <button type="button" class="btn btn-soft top-gap" id="take-add">+ Add an item</button>
+        <button type="button" class="btn btn-quiet top-gap" id="take-cancel">Cancel this stock take</button>
         <p class="error" id="take-error" role="alert"></p>
         <div class="save-bar"><button class="btn btn-primary" id="save-take">Save stock take</button></div>`;
+
+      // Progress at the top
+      function showProgress() {
+        const done = items.filter((i) => counts[i.id] !== undefined).length;
+        document.getElementById("take-count").textContent =
+          done === items.length ? `All ${items.length} counted` : `${items.length - done} left to count`;
+        document.getElementById("take-bar").style.width = `${items.length ? Math.round((done / items.length) * 100) : 0}%`;
+      }
+      showProgress();
+
+      // Save the counts so far, half a second after the last change
+      let timer = null;
+      let saving = Promise.resolve();
+      const savedNote = (text) => (document.getElementById("take-saved") || {}).textContent = text;
+      function saveDraft() {
+        clearTimeout(timer);
+        savedNote("Saving…");
+        return new Promise((resolve) => {
+          timer = setTimeout(() => {
+            saving = saving.then(async () => {
+              const user = await DB.currentUser();
+              const { error } = await DB.client
+                .from("stock_take_draft")
+                .upsert({ user_id: user.id, counts, started_at: startedAt });
+              savedNote(error ? "Not saved – no signal?" : "Saved");
+            });
+            saving.then(resolve);
+          }, 500);
+        });
+      }
+      async function flush() {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+          const user = await DB.currentUser();
+          await DB.client.from("stock_take_draft").upsert({ user_id: user.id, counts, started_at: startedAt });
+        }
+        await saving;
+      }
+
+      function setCount(row, text) {
+        const id = row.dataset.id;
+        const clean = text.trim().replace(",", ".");
+        if (clean === "") delete counts[id];
+        else if (!isNaN(Number(clean)) && Number(clean) >= 0) counts[id] = Number(clean);
+        else return;
+        row.classList.toggle("is-uncounted", counts[id] === undefined);
+        showProgress();
+        saveDraft();
+      }
 
       screen.querySelectorAll(".take-row").forEach((row) => {
         const input = row.querySelector(".step-input");
@@ -173,46 +271,132 @@ const Pantry = (() => {
             const now = Number((input.value || "0").replace(",", ".")) || 0;
             const next = Math.max(0, +(now + step * Number(btn.dataset.dir)).toFixed(2));
             input.value = String(next);
+            setCount(row, input.value);
           })
         );
+        input.addEventListener("input", () => setCount(row, input.value));
+
+        // Tap the name to edit the item without leaving the stock take
+        row.querySelector(".take-name").addEventListener("click", async () => {
+          const item = d.ingredients.find((i) => i.id === row.dataset.id);
+          const values = await itemSheet(d, item);
+          if (!values) return;
+          await flush();
+          const problem = await saveItemFields(d, item, values);
+          if (problem) return alert(problem);
+          await Meals.load(true);
+          renderTake(screen);
+        });
+      });
+
+      document.getElementById("take-add").addEventListener("click", async () => {
+        const values = await itemSheet(d, null);
+        if (!values) return;
+        await flush();
+        const problem = await saveItemFields(d, null, values);
+        if (problem) return alert(problem);
+        await Meals.load(true);
+        renderTake(screen);
+      });
+
+      document.getElementById("take-cancel").addEventListener("click", async () => {
+        if (!confirm("Cancel this stock take? The counts entered so far will be thrown away. Your pantry amounts stay as they were.")) return;
+        clearTimeout(timer);
+        timer = null;
+        await saving;
+        await DB.client.from("stock_take_draft").delete().not("user_id", "is", null);
+        go("pantry");
       });
 
       document.getElementById("save-take").addEventListener("click", async (event) => {
         const errorBox = document.getElementById("take-error");
-        const rows = [...screen.querySelectorAll(".take-row")].map((row) => ({
-          id: row.dataset.id,
-          name: row.querySelector("strong").textContent,
-          text: row.querySelector(".step-input").value.trim().replace(",", "."),
-        }));
-        const bad = rows.find((r) => r.text && (isNaN(Number(r.text)) || Number(r.text) < 0));
-        if (bad) {
-          errorBox.textContent = `The amount for ${bad.name} needs to be a number, like 2 or 0.5.`;
-          return;
+        const uncounted = items.filter((i) => counts[i.id] === undefined);
+        if (uncounted.length) {
+          const names = uncounted.slice(0, 6).map((i) => i.name).join(", ") + (uncounted.length > 6 ? ` and ${uncounted.length - 6} more` : "");
+          if (!confirm(`${uncounted.length} not counted yet: ${names}.\n\nSave anyway? Those keep their last amount.`)) return;
         }
         const button = event.currentTarget;
         button.disabled = true;
         button.textContent = "Saving…";
+        await flush();
         const now = new Date().toISOString();
-        const { error } = await DB.client.from("stock_counts").insert(
-          rows.map((r) => ({ ingredient_id: r.id, quantity: r.text ? Number(r.text) : 0, counted_at: now }))
-        );
+        const rows = items
+          .filter((i) => counts[i.id] !== undefined)
+          .map((i) => ({ ingredient_id: i.id, quantity: counts[i.id], counted_at: now }));
+        const { error } = rows.length ? await DB.client.from("stock_counts").insert(rows) : { error: null };
         if (error) {
           errorBox.textContent = /fetch|network/i.test(error.message || "")
-            ? "No internet connection, so it wasn't saved. Try again when you have signal."
+            ? "No internet connection, so it wasn't saved. Your counts are kept here; try again when you have signal."
             : error.message;
           button.disabled = false;
           button.textContent = "Save stock take";
           return;
         }
-        const user = await DB.currentUser();
-        const { data: profile } = await DB.client.from("profile").select("settings").eq("user_id", user.id).maybeSingle();
-        await DB.client.from("profile").upsert({
-          user_id: user.id,
-          settings: { ...((profile && profile.settings) || {}), lastStockTake: now },
-        });
+        await DB.client.from("stock_take_draft").delete().not("user_id", "is", null);
+        await patchSettings({ lastStockTake: now });
         go("pantry");
       });
     });
+  }
+
+  // A panel that slides up to edit an item's name, unit and place (or add a new one)
+  function itemSheet(d, item) {
+    return new Promise((resolve) => {
+      const sheet = document.createElement("div");
+      sheet.className = "sheet-backdrop";
+      const place = item ? item.storage || "pantry" : "pantry";
+      sheet.innerHTML = `
+        <form class="sheet" novalidate>
+          <div class="sheet-handle"></div>
+          <h2>${item ? "Edit item" : "Add an item"}</h2>
+          <label class="field"><span>Name</span>
+            <input name="name" value="${escapeHtml(item ? item.name : "")}" placeholder="e.g. Brown onion" autocomplete="off"></label>
+          <div class="two-col">
+            <label class="field"><span>Unit</span>
+              <input name="unit" value="${escapeHtml(item ? item.unit : "")}" placeholder="e.g. each, g" autocomplete="off" autocapitalize="off"></label>
+            <label class="field"><span>Kept in</span>
+              <select name="place">${PLACES.map((p) => `<option value="${p.id}" ${p.id === place ? "selected" : ""}>${p.label}</option>`).join("")}</select></label>
+          </div>
+          ${item ? `<p class="hint">Changes show in every meal that uses this item.</p>` : `<label class="field"><span>Shop</span>
+            <select name="shop">${d.shops.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("")}<option value="">No shop</option></select></label>`}
+          <button type="submit" class="btn btn-primary">${item ? "Save" : "Add"}</button>
+          <button type="button" class="btn btn-quiet top-gap sheet-cancel">Cancel</button>
+        </form>`;
+      const form = sheet.querySelector("form");
+      function close(value) {
+        sheet.classList.remove("open");
+        setTimeout(() => sheet.remove(), 200);
+        resolve(value);
+      }
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!form.name.value.trim()) return form.name.focus();
+        close({
+          name: form.name.value.trim(),
+          unit: form.unit.value.trim(),
+          storage: form.place.value,
+          shop_id: form.shop ? form.shop.value || null : undefined,
+        });
+      });
+      form.querySelector(".sheet-cancel").addEventListener("click", () => close(null));
+      sheet.addEventListener("click", (e) => e.target === sheet && close(null));
+      document.body.appendChild(sheet);
+      requestAnimationFrame(() => sheet.classList.add("open"));
+      setTimeout(() => form.name.focus(), 250);
+    });
+  }
+
+  // Saves name/unit/place for an item. Adding a name that already exists reuses that ingredient.
+  async function saveItemFields(d, item, values) {
+    const clash = d.ingredients.find((i) => i.name.toLowerCase() === values.name.toLowerCase() && (!item || i.id !== item.id));
+    if (item && clash) return `There's already an item called ${clash.name}.`;
+    const fields = { name: values.name, unit: values.unit, storage: values.storage };
+    if (values.shop_id !== undefined) fields.shop_id = values.shop_id;
+    const target = item || clash;
+    const res = target
+      ? await DB.client.from("ingredients").update(fields).eq("id", target.id)
+      : await DB.client.from("ingredients").insert(fields);
+    return res.error ? res.error.message : null;
   }
 
   // ---------- One item (also used to add a new one) ----------
@@ -326,6 +510,7 @@ const Pantry = (() => {
           if (changed) {
             const { error } = await DB.client.from("stock_counts").insert({ ingredient_id: ingredientId, quantity: Number(amountText_) });
             if (error) throw error;
+            await patchSettings({ lastManualUpdate: new Date().toISOString() });
           }
           await Meals.load(true);
           go("pantry");
