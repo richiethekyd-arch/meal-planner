@@ -456,7 +456,17 @@ const Pantry = (() => {
               <input name="unit" list="unit-list-p" value="${escapeHtml(item ? item.unit : "")}" placeholder="e.g. g, can" autocomplete="off" autocapitalize="off">
             </label>
           </div>
+          ${s && (Number(s.bought) > 0 || Number(s.used) > 0) ? `<p class="hint live-note">Counted ${escapeHtml(amountText(s.counted, item.unit))} on ${when(s.counted_at)}${Number(s.bought) > 0 ? `, +${escapeHtml(amountText(s.bought, ""))} bought` : ""}${Number(s.used) > 0 ? `, −${escapeHtml(amountText(s.used, ""))} used in dinners` : ""} since.</p>` : ""}
           <label class="field"><span>Shop</span><select name="shop">${shopOptions}</select></label>
+          <div class="two-col">
+            <label class="field"><span>Usually bought as</span>
+              <input name="pack_size" inputmode="decimal" value="${item && item.pack_size != null ? escapeHtml(amountText(item.pack_size, "")) : ""}" placeholder="e.g. 10">
+            </label>
+            <label class="field"><span>Per</span>
+              <input name="pack_name" value="${escapeHtml(item ? item.pack_name || "" : "")}" placeholder="e.g. packet" autocomplete="off" autocapitalize="off">
+            </label>
+          </div>
+          <p class="hint">Optional. The usual pack, in the same unit (e.g. 10 slices per packet, 1000 g per bag). The shopping list shows it as a hint.</p>
           ${item ? `<p class="hint">The unit and shop are shared with every meal that uses this.</p>` : ""}
           <p class="error" id="item-error" role="alert"></p>
           <button type="submit" class="btn btn-primary">Save</button>
@@ -493,6 +503,10 @@ const Pantry = (() => {
         const name = form.name.value.trim();
         const amountText_ = form.amount.value.trim().replace(",", ".");
         if (!name) return (errorBox.textContent = "Give the item a name.");
+        const packText = form.pack_size.value.trim().replace(",", ".");
+        if (packText && (isNaN(Number(packText)) || Number(packText) <= 0)) {
+          return (errorBox.textContent = "The usual pack needs to be a number, like 10 or 500.");
+        }
         if (amountText_ && (isNaN(Number(amountText_)) || Number(amountText_) < 0)) {
           return (errorBox.textContent = "The amount needs to be a number, like 2 or 0.5.");
         }
@@ -513,7 +527,14 @@ const Pantry = (() => {
         button.disabled = true;
         button.textContent = "Saving…";
         try {
-          const fields = { name: finalName, unit: form.unit.value.trim() || (clash ? clash.unit : ""), shop_id: form.shop.value || null, storage: chosenPlace };
+          const fields = {
+            name: finalName,
+            unit: form.unit.value.trim() || (clash ? clash.unit : ""),
+            shop_id: form.shop.value || null,
+            storage: chosenPlace,
+            pack_size: packText ? Number(packText) : null,
+            pack_name: form.pack_name.value.trim(),
+          };
           let ingredientId;
           const existing = item || clash; // adding an ingredient that's already in a meal
           if (existing) {

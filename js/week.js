@@ -77,13 +77,14 @@ const Week = (() => {
     const mealData = await Meals.load();
     await seedStaplesIfNeeded(mealData.meals);
     const [dinners, staples] = await Promise.all([
-      db.from("plan_dinners").select("day, meal_id").gte("day", isoDate(monday)).lte("day", isoDate(addDays(monday, 6))),
+      db.from("plan_dinners").select("day, meal_id, eaten_at").gte("day", isoDate(monday)).lte("day", isoDate(addDays(monday, 6))),
       db.from("staples").select("slot, meal_id"),
     ]);
     for (const res of [dinners, staples]) if (res.error) throw res.error;
     return {
       meals: mealData.meals,
       dinners: Object.fromEntries(dinners.data.map((d) => [d.day, d.meal_id])),
+      eaten: Object.fromEntries(dinners.data.filter((d) => d.eaten_at).map((d) => [d.day, true])),
       staples: Object.fromEntries(staples.data.map((s) => [s.slot, s.meal_id])),
     };
   }
@@ -119,11 +120,18 @@ const Week = (() => {
         const date = addDays(monday, i);
         const key = isoDate(date);
         const name = mealName(week.dinners[key]);
-        return `<button class="list-row day-row ${key === today ? "is-today" : ""}" data-day="${key}">
-          <span class="day-label"><strong>${date.toLocaleDateString("en-NZ", { weekday: "short" })}</strong>
-            <small>${date.getDate()}</small></span>
-          <span class="list-text">${name ? `<strong>${escapeHtml(name)}</strong>` : `<span class="muted">Pick dinner</span>`}</span>
-          ${CHEVRON}</button>`;
+        const eaten = !!week.eaten[key];
+        // Once the day comes, a planned dinner can be ticked as had (takes it off the stock)
+        const canEat = name && key <= today;
+        return `<div class="day-wrap ${key === today ? "is-today" : ""} ${eaten ? "is-eaten" : ""}">
+          <button class="list-row day-row" data-day="${key}">
+            <span class="day-label"><strong>${date.toLocaleDateString("en-NZ", { weekday: "short" })}</strong>
+              <small>${date.getDate()}</small></span>
+            <span class="list-text">${name ? `<strong>${escapeHtml(name)}</strong>${eaten ? "<small>Had it · taken off stock</small>" : ""}` : `<span class="muted">Pick dinner</span>`}</span>
+            ${canEat ? "" : CHEVRON}</button>
+          ${canEat ? `<button class="eat-btn" data-eat="${key}" aria-pressed="${eaten}" aria-label="${eaten ? "Undo: had" : "Had"} ${escapeHtml(name)}">
+            <span class="tickbox" aria-hidden="true"></span></button>` : ""}
+        </div>`;
       })
       .join("");
 
@@ -149,7 +157,7 @@ const Week = (() => {
       <div class="card list">${dayRows}</div>
       <div class="section-label">Staples</div>
       <div class="card list">${stapleRows}</div>
-      <p class="hint">Staples stay the same each week until you change them.</p>`;
+      <p class="hint">Tick a dinner once you've had it, and its ingredients come off the stock. Staples stay the same each week until you change them.</p>`;
 
     document.getElementById("prev-week").addEventListener("click", () => { weekOffset--; render(screen); });
     document.getElementById("next-week").addEventListener("click", () => { weekOffset++; render(screen); });
@@ -167,7 +175,24 @@ const Week = (() => {
         });
         if (choice === undefined) return;
         await save(screen, () =>
-          DB.client.from("plan_dinners").upsert({ user_id: currentUserId, day, meal_id: choice })
+          // A new meal for the day starts as not had yet
+          DB.client.from("plan_dinners").upsert({ user_id: currentUserId, day, meal_id: choice, eaten_at: null })
+        );
+      })
+    );
+
+    // Tick a dinner as had (or untick it)
+    screen.querySelectorAll("[data-eat]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const day = btn.dataset.eat;
+        const nowEaten = !week.eaten[day];
+        btn.setAttribute("aria-pressed", nowEaten);
+        btn.closest(".day-wrap").classList.toggle("is-eaten", nowEaten);
+        await save(screen, () =>
+          DB.client
+            .from("plan_dinners")
+            .update({ eaten_at: nowEaten ? new Date().toISOString() : null })
+            .eq("day", day)
         );
       })
     );

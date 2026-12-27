@@ -6,7 +6,7 @@ Add things as you use the app: just tell Claude and it will add them here.
 ## From using the app
 
 - ~~Tab order should follow the routine: Week, Pantry, Shopping, then Meals last (Meals is more like setup).~~ Done 27 Dec.
-- Order online: send the shopping list to Woolworths or Pak'nSave to order, instead of shopping by hand.
+- ~~Order online.~~ Done as "Share or copy the list" (whole list or one shop), to paste into the shop's site. Original: Order online: send the shopping list to Woolworths or Pak'nSave to order, instead of shopping by hand.
   - Note: neither site lets other apps add things to your online trolley, so a one-tap "order" isn't possible.
   - What is possible: a "Copy list" or "Share" button that gives you the list as plain text (just that shop's items) to paste into the store's search or shopping list, or to send to yourself.
   - Worth checking what Woolworths' own "lists" feature can take before choosing.
@@ -14,9 +14,9 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 - ~~Stock take: quick taps on − or + make the iPhone zoom in.~~ Done (whole app).
 
-- "I've had that meal" check: on the Week tab, tick a day's dinner once it's eaten, and its ingredients come off the current stock. Goal: an almost-live stock level all week, not just right after Sunday.
+- ~~"I've had that meal" check.~~ Done: tick a dinner on the Week tab once the day comes. Pantry shows live stock (last count + bought − eaten). Original: "I've had that meal" check: on the Week tab, tick a day's dinner once it's eaten, and its ingredients come off the current stock. Goal: an almost-live stock level all week, not just right after Sunday.
   - This changes a version 1 rule ("nothing is deducted automatically"), but only when you tick it, so the stock stays roughly right between Sunday stock takes.
-- Pack sizes: say how each ingredient is bought, so the shopping list asks for whole packs.
+- ~~Pack sizes.~~ Done: set "Usually bought as" on a Pantry item; the list shows "need 800 g" plus the pack hint; ticking adds whole packs to stock. Original: Pack sizes: say how each ingredient is bought, so the shopping list asks for whole packs.
   - Example: cheese slices. Count and use them as slices (2 per burger, "5 left" at the stock take), but they're bought in a packet of 10. If you need 4 more slices, the list says "1 packet (10 slices)", not "4 slices".
   - Same idea covers rice: use 300 g in a recipe, buy a 1 kg bag, list says "1 bag".
   - Builds on the existing "one unit everywhere" rule: slices or grams stay the unit for recipes and stock take; the pack size is just extra info for shopping, rounded up.
@@ -43,7 +43,7 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 - ~~The shop box on a meal's ingredient row has no little arrow.~~ Done.
 - ~~Long staple names wrap onto two lines on the Week tab.~~ Done: the meal name now shows first, with the slot underneath.
-- The shopping list only has what comes from meals. There's no way to add a one-off item (e.g. dishwashing liquid).
+- ~~One-off shopping items.~~ Done: "+ Add a one-off item" on the Shopping tab. Original: The shopping list only has what comes from meals. There's no way to add a one-off item (e.g. dishwashing liquid).
 
 ## Still to build
 

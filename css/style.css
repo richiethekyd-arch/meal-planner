@@ -446,6 +446,26 @@ button.list-row {
 }
 .day-label strong { font-size: 0.85rem; text-transform: uppercase; color: var(--muted); }
 .day-label small { font-size: 1.15rem; font-weight: 700; }
+/* A dinner row, with a "had it" tick on the right once the day comes */
+.day-wrap {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.day-wrap:last-child { border-bottom: none; }
+.day-wrap .day-row { border-bottom: none; flex: 1; min-width: 0; }
+.eat-btn {
+  flex: none;
+  width: 64px;
+  align-self: stretch;
+  border: none;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.eat-btn:active { background: var(--line); }
+.is-eaten .day-row .list-text strong { color: var(--muted); }
+.day-row .list-text small { color: var(--accent); }
 .is-today .day-label strong,
 .is-today .day-label small { color: var(--warm); }
 .staple-value { text-align: right; max-width: 45%; font-weight: 600; }
@@ -567,8 +587,10 @@ form.sheet { overflow-y: auto; }
   display: grid;
   place-items: center;
 }
-.is-ticked .tickbox { background: var(--accent); border-color: var(--accent); }
-.is-ticked .tickbox::after {
+.is-ticked .tickbox,
+.is-eaten .tickbox { background: var(--accent); border-color: var(--accent); }
+.is-ticked .tickbox::after,
+.is-eaten .tickbox::after {
   content: "";
   width: 8px;
   height: 14px;
@@ -691,3 +713,20 @@ form.sheet { overflow-y: auto; }
 .tab[aria-current="page"] { color: var(--accent); }
 .tab[aria-current="page"] svg { stroke-width: 2.2; }
 .tab:active { background: var(--line); }
+
+/* ---------- Shopping: share, one-off items, pack hints ---------- */
+.shop-label { align-items: center; }
+.shop-label-right { display: flex; align-items: center; gap: 4px; }
+.icon-btn.small { width: 40px; height: 40px; color: var(--accent); }
+.icon-btn.small svg { width: 20px; height: 20px; }
+.share-all { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.share-all svg {
+  width: 20px; height: 20px; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+.stock-value small { font-weight: 400; color: var(--muted); font-size: 0.75rem; }
+.extra-wrap { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.extra-wrap:last-child { border-bottom: none; }
+.extra-wrap .list-row { border-bottom: none; flex: 1; min-width: 0; }
+.remove-extra { flex: none; margin-right: 8px; color: var(--muted); }
+.live-note { margin-top: -4px; }
