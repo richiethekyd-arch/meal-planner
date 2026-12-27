@@ -730,3 +730,23 @@ form.sheet { overflow-y: auto; }
 .extra-wrap .list-row { border-bottom: none; flex: 1; min-width: 0; }
 .remove-extra { flex: none; margin-right: 8px; color: var(--muted); }
 .live-note { margin-top: -4px; }
+
+/* Ticked shopping item: "bought 10 slices" button to change the amount */
+.bought-btn {
+  flex: none;
+  align-self: stretch;
+  min-width: 88px;
+  margin-right: 8px;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  color: var(--accent);
+  padding: 0 6px;
+}
+.bought-btn small { color: var(--muted); font-size: 0.75rem; }
+.bought-btn strong { text-decoration: underline dotted; text-underline-offset: 3px; white-space: nowrap; }
+.bought-btn:active { background: var(--line); }
+.quick-amounts { margin-bottom: 12px; }

@@ -60,7 +60,7 @@ const Shopping = (() => {
     const [dinners, staples, ticks, extras] = await Promise.all([
       DB.client.from("plan_dinners").select("day, meal_id").gte("day", week).lte("day", sunday),
       DB.client.from("staples").select("slot, meal_id"),
-      DB.client.from("shopping_ticks").select("ingredient_id").eq("week", week),
+      DB.client.from("shopping_ticks").select("ingredient_id, amount").eq("week", week),
       DB.client.from("shopping_extras").select("id, name, shop_id, ticked").eq("week", week).order("created_at"),
     ]);
     for (const res of [dinners, staples, ticks, extras]) if (res.error) throw res.error;
@@ -131,6 +131,8 @@ const Shopping = (() => {
       inStock,
       extras: extras.data,
       ticked: ticks.data.map((t) => t.ingredient_id),
+      // How much went into stock for each ticked item
+      bought: Object.fromEntries(ticks.data.map((t) => [t.ingredient_id, t.amount])),
       planned: times.size > 0,
       savedAt: new Date().toISOString(),
     };
@@ -143,7 +145,10 @@ const Shopping = (() => {
       }
       if (op.week !== week) return;
       list.ticked = list.ticked.filter((x) => x !== op.ingredient_id);
-      if (op.ticked) list.ticked.push(op.ingredient_id);
+      if (op.ticked) {
+        list.ticked.push(op.ingredient_id);
+        list.bought[op.ingredient_id] = op.amount ?? null;
+      }
     });
     writeLocal(CACHE_KEY, list);
     return list;
@@ -240,11 +245,18 @@ const Shopping = (() => {
                 i.amount === null ? "amount not set in meals" : i.unknownExtra ? "plus some with no amount set" : i.have > 0 ? `have ${num(i.have)}` : "",
                 packHint(i),
               ].filter(Boolean);
-              return `<button class="list-row shop-item ${ticked.has(i.id) ? "is-ticked" : ""}" data-id="${i.id}" aria-pressed="${ticked.has(i.id)}">
-                <span class="tickbox" aria-hidden="true"></span>
-                <span class="list-text"><strong>${escapeHtml(i.name)}</strong>${notes.length ? `<small>${escapeHtml(notes.join(" · "))}</small>` : ""}</span>
-                <span class="stock-value">${amount ? `<small>need</small> ${escapeHtml(amount)}` : ""}</span>
-              </button>`;
+              const isTicked = ticked.has(i.id);
+              const got = (list.bought || {})[i.id];
+              const gotText = got === null || got === undefined ? "" : `${num(got)}${i.unit ? " " + i.unit : ""}`;
+              return `<div class="extra-wrap ${isTicked ? "is-ticked" : ""}">
+                <button class="list-row shop-item" data-id="${i.id}" aria-pressed="${isTicked}">
+                  <span class="tickbox" aria-hidden="true"></span>
+                  <span class="list-text"><strong>${escapeHtml(i.name)}</strong>${notes.length ? `<small>${escapeHtml(notes.join(" · "))}</small>` : ""}</span>
+                  ${isTicked ? "" : `<span class="stock-value">${amount ? `<small>need</small> ${escapeHtml(amount)}` : ""}</span>`}
+                </button>
+                ${isTicked ? `<button class="bought-btn" data-bought="${i.id}" aria-label="Change how much ${escapeHtml(i.name)} you bought">
+                  <small>bought</small><strong>${gotText ? escapeHtml(gotText) : "how much?"}</strong></button>` : ""}
+              </div>`;
             })
             .join("")}${mine
             .map(
@@ -293,6 +305,9 @@ const Shopping = (() => {
     screen.querySelectorAll(".shop-item").forEach((row) =>
       row.addEventListener("click", () => toggle(screen, list, row.dataset.id))
     );
+    screen.querySelectorAll(".bought-btn").forEach((btn) =>
+      btn.addEventListener("click", () => changeBought(screen, list, btn.dataset.bought))
+    );
     screen.querySelectorAll(".shop-extra").forEach((row) =>
       row.addEventListener("click", () => toggleExtra(screen, list, row.dataset.extra))
     );
@@ -314,18 +329,71 @@ const Shopping = (() => {
   async function toggle(screen, list, ingredientId) {
     const nowTicked = !list.ticked.includes(ingredientId);
     list.ticked = nowTicked ? [...list.ticked, ingredientId] : list.ticked.filter((x) => x !== ingredientId);
-    writeLocal(CACHE_KEY, list);
-    draw(screen, list, currentNote);
 
     const item = list.toBuy.find((i) => i.id === ingredientId);
-    const op = {
-      week: list.week,
-      user_id: list.user_id,
-      ingredient_id: ingredientId,
-      ticked: nowTicked,
-      amount: item ? boughtAmount(item) : null,
-    };
+    const amount = item ? boughtAmount(item) : null;
+    list.bought = { ...(list.bought || {}), [ingredientId]: nowTicked ? amount : undefined };
+    writeLocal(CACHE_KEY, list);
+    draw(screen, list, currentNote);
+    sendTick(list, ingredientId, nowTicked, amount);
+  }
+
+  function sendTick(list, ingredientId, ticked, amount) {
+    const op = { week: list.week, user_id: list.user_id, ingredient_id: ingredientId, ticked, amount };
     queue(op, (p) => !p.extra && p.week === op.week && p.ingredient_id === op.ingredient_id);
+  }
+
+  // Change how much was bought (e.g. a 2 L milk instead of 1 L), so stock goes up by the right amount
+  function changeBought(screen, list, ingredientId) {
+    const item = list.toBuy.find((i) => i.id === ingredientId);
+    if (!item) return;
+    const now = (list.bought || {})[ingredientId];
+    const packs = item.pack_size
+      ? [1, 2, 3].map((n) => +(n * item.pack_size).toFixed(2))
+      : [];
+    const sheet = document.createElement("div");
+    sheet.className = "sheet-backdrop";
+    sheet.innerHTML = `
+      <form class="sheet" novalidate>
+        <div class="sheet-handle"></div>
+        <h2>How much ${escapeHtml(item.name)} did you buy?</h2>
+        ${packs.length ? `<div class="segmented quick-amounts">${packs
+          .map((p, n) => `<button type="button" data-amount="${p}">${n + 1} ${escapeHtml(item.pack_name || "pack")}${n ? "s" : ""}</button>`)
+          .join("")}</div>` : ""}
+        <label class="field"><span>Amount${item.unit ? ` (${escapeHtml(item.unit)})` : ""}</span>
+          <input name="amount" inputmode="decimal" value="${now === null || now === undefined ? "" : num(now)}" placeholder="e.g. ${item.amount ?? 1}"></label>
+        <p class="hint">This is added to your stock. Needed for the plan: ${escapeHtml(amountText(item) || "not set")}.</p>
+        <p class="error" role="alert"></p>
+        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="button" class="btn btn-quiet top-gap sheet-cancel">Cancel</button>
+      </form>`;
+    const form = sheet.querySelector("form");
+    const close = () => {
+      sheet.classList.remove("open");
+      setTimeout(() => sheet.remove(), 200);
+    };
+    sheet.querySelectorAll("[data-amount]").forEach((b) =>
+      b.addEventListener("click", () => (form.amount.value = b.dataset.amount))
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = form.amount.value.trim().replace(",", ".");
+      if (text && (isNaN(Number(text)) || Number(text) < 0)) {
+        form.querySelector(".error").textContent = "That needs to be a number, like 2 or 500.";
+        return;
+      }
+      const amount = text === "" ? null : Number(text);
+      list.bought = { ...(list.bought || {}), [ingredientId]: amount };
+      writeLocal(CACHE_KEY, list);
+      close();
+      draw(screen, list, currentNote);
+      sendTick(list, ingredientId, true, amount);
+    });
+    form.querySelector(".sheet-cancel").addEventListener("click", close);
+    sheet.addEventListener("click", (e) => e.target === sheet && close());
+    document.body.appendChild(sheet);
+    requestAnimationFrame(() => sheet.classList.add("open"));
+    setTimeout(() => form.amount.select(), 250);
   }
 
   async function toggleExtra(screen, list, id) {
@@ -411,6 +479,7 @@ const Shopping = (() => {
 
   async function render(screen) {
     const route = location.hash;
+    KeepAwake.start(); // keep the phone awake while shopping (see Settings)
     const cached = readLocal(CACHE_KEY, null);
     const week = Week.isoDate(Week.defaultMonday());
     // Show the saved copy straight away while the fresh list loads

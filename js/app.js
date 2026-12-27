@@ -255,6 +255,64 @@ function applyTheme() {
 // Re-colour the status bar if the phone switches between light and dark
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 
+// ---------- Keep the screen on (used by the Shopping tab) ----------
+// Uses the browser's "wake lock". It switches off after the chosen time,
+// when you leave the Shopping tab, or when the app goes into the background.
+const KeepAwake = (() => {
+  const KEY = "keep-awake";
+  const OPTIONS = [
+    { value: "off", label: "Off" },
+    { value: "10", label: "10 min" },
+    { value: "30", label: "30 min" },
+    { value: "60", label: "1 hour" },
+  ];
+  const supported = "wakeLock" in navigator;
+  let lock = null;
+  let until = 0;
+  let timer = null;
+
+  const get = () => localStorage.getItem(KEY) || "30";
+  function set(value) {
+    localStorage.setItem(KEY, value);
+    if (lock || until) start(); // apply the new time straight away
+  }
+
+  async function grab() {
+    if (!supported || lock || Date.now() >= until || document.visibilityState !== "visible") return;
+    try {
+      lock = await navigator.wakeLock.request("screen");
+      lock.addEventListener("release", () => (lock = null));
+    } catch (e) {
+      lock = null; // e.g. low battery mode: just carry on
+    }
+  }
+
+  function start() {
+    stop();
+    const minutes = Number(get());
+    if (!supported || !minutes) return;
+    until = Date.now() + minutes * 60000;
+    timer = setTimeout(stop, minutes * 60000);
+    grab();
+  }
+
+  function stop() {
+    until = 0;
+    clearTimeout(timer);
+    if (lock) lock.release().catch(() => {});
+    lock = null;
+  }
+
+  // Coming back to the app (e.g. after checking a message): switch it back on if time's left
+  document.addEventListener("visibilitychange", grab);
+  // Leaving the Shopping tab switches it off
+  window.addEventListener("hashchange", () => {
+    if (!location.hash.startsWith("#shopping")) stop();
+  });
+
+  return { OPTIONS, supported, get, set, start, stop };
+})();
+
 // ---------- Settings screen ----------
 function renderSettings() {
   const current = getTheme();
@@ -275,6 +333,13 @@ function renderSettings() {
         .join("")}
     </div>
     <p class="hint">"Phone" follows your iPhone or Mac's light or dark mode.</p>
+    <div class="section-label">Keep screen on while shopping</div>
+    <div class="segmented" role="group" aria-label="Keep screen on while shopping">
+      ${KeepAwake.OPTIONS.map(
+        (o) => `<button data-awake-option="${o.value}" aria-pressed="${o.value === KeepAwake.get()}">${o.label}</button>`
+      ).join("")}
+    </div>
+    <p class="hint">Stops the phone going to sleep while the Shopping tab is open. Set on each device.${KeepAwake.supported ? "" : " (This browser can't do this.)"}</p>
     ${
       DB.client
         ? `
@@ -292,6 +357,13 @@ function renderSettings() {
   screen.querySelectorAll("[data-theme-option]").forEach((btn) => {
     btn.addEventListener("click", () => {
       setTheme(btn.dataset.themeOption);
+      renderSettings();
+    });
+  });
+
+  screen.querySelectorAll("[data-awake-option]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      KeepAwake.set(btn.dataset.awakeOption);
       renderSettings();
     });
   });

@@ -22,7 +22,7 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Builds on the existing "one unit everywhere" rule: slices or grams stay the unit for recipes and stock take; the pack size is just extra info for shopping, rounded up.
   - But pack sizes vary, and often you only decide at the shop (rice in 500 g or 1 kg; milk in 250 ml, 500 ml, 1 L or 2 L; slices in packs of 5, 10 or 20).
   - So the list should always show how much you actually need (e.g. "need 800 g"), with a usual pack size as a hint, not fixed.
-  - Open question: when ticking an item off, should you be able to say what you actually bought (e.g. "2 L milk"), so the stock goes up by the right amount? Ties in with the "almost live stock" idea above.
+  - ~~Open question: say what you actually bought.~~ Done: ticked items show "bought 10 slices"; tap it to change the amount. Original question: when ticking an item off, should you be able to say what you actually bought (e.g. "2 L milk"), so the stock goes up by the right amount? Ties in with the "almost live stock" idea above.
 
 - ~~Check for similar items when adding.~~ Done: adding a pantry item (Pantry tab or stock take) or a new ingredient in a meal asks "Is X the same as…?" with the close matches. Original: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
   - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
@@ -38,6 +38,8 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Show items not yet counted clearly (e.g. a marker, or "3 left to count"), and before saving, say which ones are still uncounted.
   - Today a blank box is saved as "none", so blank would need to mean "not counted yet" instead.
   - Maybe show last week's count faintly as a hint ("last time: 2") without filling it in.
+
+- ~~Keep the phone awake on the Shopping tab, with a setting for how long.~~ Done: Settings → "Keep screen on while shopping" (Off, 10 min, 30 min, 1 hour; set per device).
 
 ## Small things Claude noticed while building
 
