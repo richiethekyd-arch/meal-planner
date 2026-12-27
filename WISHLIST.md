@@ -16,7 +16,10 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 - "I've had that meal" check: on the Week tab, tick a day's dinner once it's eaten, and its ingredients come off the current stock. Goal: an almost-live stock level all week, not just right after Sunday.
   - This changes a version 1 rule ("nothing is deducted automatically"), but only when you tick it, so the stock stays roughly right between Sunday stock takes.
-  - Related idea: count things one way at the stock take (e.g. 2 bags of rice) and measure them another way in recipes (e.g. 300 g). Right now each ingredient has one unit everywhere, so this would need a "1 bag = 1 kg" style conversion per ingredient.
+- Pack sizes: say how each ingredient is bought, so the shopping list asks for whole packs.
+  - Example: cheese slices. Count and use them as slices (2 per burger, "5 left" at the stock take), but they're bought in a packet of 10. If you need 4 more slices, the list says "1 packet (10 slices)", not "4 slices".
+  - Same idea covers rice: use 300 g in a recipe, buy a 1 kg bag, list says "1 bag".
+  - Builds on the existing "one unit everywhere" rule: slices or grams stay the unit for recipes and stock take; the pack size is just extra info for shopping, rounded up.
 
 - Pantry: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
   - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
