@@ -24,7 +24,7 @@ Add things as you use the app: just tell Claude and it will add them here.
   - So the list should always show how much you actually need (e.g. "need 800 g"), with a usual pack size as a hint, not fixed.
   - Open question: when ticking an item off, should you be able to say what you actually bought (e.g. "2 L milk"), so the stock goes up by the right amount? Ties in with the "almost live stock" idea above.
 
-- Pantry: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
+- ~~Check for similar items when adding.~~ Done: adding a pantry item (Pantry tab or stock take) or a new ingredient in a meal asks "Is X the same as…?" with the close matches. Original: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
   - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
 
 - ~~Stock take: edit an item from the stock take list.~~ Done: tap a name to rename / change unit or place; "+ Add an item" adds new ones. (Choosing which meals use a split item is still to do.) Original: (e.g. rename "Onion" to "Brown onion", or add "Red onion" as a separate item), without leaving and losing the counts entered so far.

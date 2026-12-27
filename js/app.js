@@ -429,6 +429,62 @@ function pickFrom({ title, options, selected = null, clearLabel = "" }) {
   });
 }
 
+// ---------- "Is this the same as…?" check ----------
+// Finds ingredients whose names look like the one being added:
+// plurals ("Tomatoes" / "Tomato"), one name inside the other ("Oil" / "Olive oil"),
+// or small spelling differences ("Yogurt" / "Yoghurt").
+function similarIngredients(name, ingredients) {
+  const words = (text) =>
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, " ")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.replace(/(oes|es|s)$/, (end) => (end === "oes" ? "o" : w.length > 4 && end === "es" ? "e" : "")));
+  const close = (a, b) => {
+    // Edit distance, stopping early once it's clearly different
+    if (Math.abs(a.length - b.length) > 2) return false;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) {
+        row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = row;
+    }
+    return prev[b.length] <= (a.length >= 6 ? 2 : 1);
+  };
+  const mine = words(name);
+  if (!mine.length) return [];
+  return ingredients
+    .filter((i) => i.name.toLowerCase() !== name.trim().toLowerCase())
+    .filter((i) => {
+      const theirs = words(i.name);
+      const [short, long] = mine.length <= theirs.length ? [mine, theirs] : [theirs, mine];
+      const inside = short.every((w) => long.some((x) => x === w || (w.length >= 4 && close(w, x))));
+      const typo = mine.join(" ").length >= 4 && close(mine.join(" "), theirs.join(" "));
+      return inside || typo;
+    })
+    .slice(0, 4);
+}
+
+// Asks whether a new name is really an existing ingredient.
+// Resolves with that ingredient, "new" to add it anyway, or null if closed (cancel).
+async function sameOrNew(name, ingredients) {
+  const matches = similarIngredients(name, ingredients);
+  if (!matches.length) return "new";
+  const choice = await pickFrom({
+    title: `Is "${name}" the same as…`,
+    options: [
+      ...matches.map((m) => ({ id: m.id, label: `Yes, use ${m.name}` })),
+      { id: "__new", label: `No, "${name}" is a new item` },
+    ],
+  });
+  if (choice === undefined || choice === null) return null;
+  if (choice === "__new") return "new";
+  return matches.find((m) => m.id === choice);
+}
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }

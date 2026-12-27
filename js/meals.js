@@ -363,6 +363,11 @@ const Meals = (() => {
           await load(true);
           go(`meals/${savedId}`);
         } catch (error) {
+          if (error.cancelled) {
+            button.disabled = false;
+            button.textContent = "Save";
+            return;
+          }
           errorBox.textContent = /fetch|network/i.test(error.message || "")
             ? "No internet connection, so it wasn't saved. Try again when you have signal."
             : error.message;
@@ -404,6 +409,17 @@ const Meals = (() => {
         }
         ingredientIds.push(known.id);
       } else {
+        // New name: check for anything similar already there ("Tomato" vs "Tomatoes")
+        const answer = await sameOrNew(row.name, d.ingredients);
+        if (answer === null) {
+          const stop = new Error("cancelled");
+          stop.cancelled = true;
+          throw stop;
+        }
+        if (answer !== "new") {
+          ingredientIds.push(answer.id);
+          continue;
+        }
         const { data: created, error } = await db
           .from("ingredients")
           .insert({ name: row.name, unit: row.unit, shop_id: row.shop_id })

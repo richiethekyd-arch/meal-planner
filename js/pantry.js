@@ -283,7 +283,7 @@ const Pantry = (() => {
           if (!values) return;
           await flush();
           const problem = await saveItemFields(d, item, values);
-          if (problem) return alert(problem);
+          if (problem) return problem === "cancelled" || alert(problem);
           await Meals.load(true);
           renderTake(screen);
         });
@@ -294,7 +294,7 @@ const Pantry = (() => {
         if (!values) return;
         await flush();
         const problem = await saveItemFields(d, null, values);
-        if (problem) return alert(problem);
+        if (problem) return problem === "cancelled" || alert(problem);
         await Meals.load(true);
         renderTake(screen);
       });
@@ -388,8 +388,19 @@ const Pantry = (() => {
 
   // Saves name/unit/place for an item. Adding a name that already exists reuses that ingredient.
   async function saveItemFields(d, item, values) {
-    const clash = d.ingredients.find((i) => i.name.toLowerCase() === values.name.toLowerCase() && (!item || i.id !== item.id));
+    let clash = d.ingredients.find((i) => i.name.toLowerCase() === values.name.toLowerCase() && (!item || i.id !== item.id));
     if (item && clash) return `There's already an item called ${clash.name}.`;
+    if (!item && !clash) {
+      // Adding: check for anything similar already there
+      const answer = await sameOrNew(values.name, d.ingredients);
+      if (answer === null) return "cancelled";
+      if (answer !== "new") {
+        clash = answer;
+        values = { ...values, name: answer.name, unit: values.unit || answer.unit };
+        if (answer.storage) values.storage = answer.storage;
+        delete values.shop_id;
+      }
+    }
     const fields = { name: values.name, unit: values.unit, storage: values.storage };
     if (values.shop_id !== undefined) fields.shop_id = values.shop_id;
     const target = item || clash;
@@ -485,14 +496,24 @@ const Pantry = (() => {
         if (amountText_ && (isNaN(Number(amountText_)) || Number(amountText_) < 0)) {
           return (errorBox.textContent = "The amount needs to be a number, like 2 or 0.5.");
         }
-        const clash = d.ingredients.find((i) => i.name.toLowerCase() === name.toLowerCase() && (!item || i.id !== item.id));
+        let clash = d.ingredients.find((i) => i.name.toLowerCase() === name.toLowerCase() && (!item || i.id !== item.id));
         if (item && clash) return (errorBox.textContent = `There's already an ingredient called ${clash.name}.`);
+        let finalName = name;
+        if (!item && !clash) {
+          // Check for anything similar already there ("Tomato" vs "Tomatoes")
+          const answer = await sameOrNew(name, d.ingredients);
+          if (answer === null) return;
+          if (answer !== "new") {
+            clash = answer;
+            finalName = answer.name;
+          }
+        }
 
         const button = form.querySelector('button[type="submit"]');
         button.disabled = true;
         button.textContent = "Saving…";
         try {
-          const fields = { name, unit: form.unit.value.trim(), shop_id: form.shop.value || null, storage: chosenPlace };
+          const fields = { name: finalName, unit: form.unit.value.trim() || (clash ? clash.unit : ""), shop_id: form.shop.value || null, storage: chosenPlace };
           let ingredientId;
           const existing = item || clash; // adding an ingredient that's already in a meal
           if (existing) {
