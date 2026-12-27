@@ -799,3 +799,21 @@ form.sheet { overflow-y: auto; }
 .choice-row small { display: block; color: var(--muted); }
 .choice-label { margin: 10px 4px 2px; font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .day-row .list-text small.tweaks { color: var(--warm); }
+
+/* ---------- Settings: reminders ---------- */
+.reminder-row { padding: 6px 14px 12px; border-bottom: 1px solid var(--line); }
+.reminder-row:last-child { border-bottom: none; }
+.reminder-row .choice-row { border-bottom: none; font-weight: 600; }
+.reminder-when { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; padding-left: 38px; }
+.reminder-when select,
+.reminder-when input {
+  min-height: 44px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg); color: inherit; font: inherit; padding: 0 10px;
+}
+.reminder-when select {
+  appearance: none; -webkit-appearance: none; padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a938f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center; background-size: 16px;
+}
+.ok-text { color: var(--accent); }
+#reminder-settings .btn { margin-top: 8px; }

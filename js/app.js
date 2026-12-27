@@ -404,6 +404,7 @@ function renderSettings() {
     ${
       DB.client
         ? `
+    <div id="reminder-settings"></div>
     <div id="shops-settings"></div>
     <div class="section-label">Account</div>
     <div class="card rows">
@@ -429,7 +430,10 @@ function renderSettings() {
     });
   });
 
-  if (DB.client && signedIn) renderShopSettings();
+  if (DB.client && signedIn) {
+    renderReminderSettings();
+    renderShopSettings();
+  }
 
   const signOutBtn = document.getElementById("sign-out");
   if (signOutBtn) {
@@ -447,6 +451,148 @@ function renderSettings() {
 
 // ---------- Shops (in Settings) ----------
 // Add, rename or remove the shops the shopping list is grouped by.
+// ---------- Reminders (stage 7) ----------
+// Times are saved in your profile; Supabase's schedule checks them every 15 minutes
+// and sends a notification to each device that turned reminders on.
+// Same defaults as supabase/functions/send-reminders. Day: 0 = Sunday ... 6 = Saturday.
+const DEFAULT_REMINDERS = [
+  { id: "plan", on: true, day: 0, time: "19:30", title: "Plan the week", body: "Pick dinners and do the stock take.", url: "#week" },
+  { id: "shop", on: true, day: 1, time: "16:00", title: "Time to go shopping", body: "Your shopping list is ready.", url: "#shopping" },
+];
+const REMINDER_LABELS = { plan: "Pick meals and stock take", shop: "Go shopping" };
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function urlKeyToBytes(key) {
+  const b64 = (key + "=".repeat((4 - (key.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+}
+
+async function pushState() {
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (!supported) return { supported: false };
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  return { supported: true, reg, sub, permission: Notification.permission };
+}
+
+async function renderReminderSettings() {
+  const box = document.getElementById("reminder-settings");
+  if (!box) return;
+  const user = await DB.currentUser();
+  const { data: profile } = await DB.client.from("profile").select("settings").eq("user_id", user.id).maybeSingle();
+  const settings = (profile && profile.settings) || {};
+  const reminders = DEFAULT_REMINDERS.map((d) => ({ ...d, ...((settings.reminders || []).find((r) => r.id === d.id) || {}) }));
+  const state = await pushState().catch(() => ({ supported: false }));
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!document.body.contains(box)) return;
+
+  let deviceHtml;
+  if (!state.supported) {
+    deviceHtml = /iPhone|iPad/.test(navigator.userAgent) && !standalone
+      ? `<p class="hint">To get reminders on this iPhone, open the app from its home-screen icon and turn them on there.</p>`
+      : `<p class="hint">This browser can't show reminders.</p>`;
+  } else if (state.permission === "denied") {
+    deviceHtml = `<p class="hint">Notifications are blocked for this app. Turn them on in the phone's Settings → Notifications, then come back here.</p>`;
+  } else if (state.sub) {
+    deviceHtml = `<div class="card rows"><div class="row"><span>This device</span><strong class="ok-text">Reminders on</strong></div></div>
+      <div class="two-col"><button class="btn btn-soft" id="push-test">Send a test</button>
+      <button class="btn btn-quiet" id="push-off">Turn off here</button></div>`;
+  } else {
+    deviceHtml = `<button class="btn btn-primary" id="push-on">Turn on reminders on this device</button>`;
+  }
+
+  box.innerHTML = `
+    <div class="section-label">Reminders</div>
+    <div class="card list">${reminders
+      .map(
+        (r) => `<div class="reminder-row" data-id="${r.id}">
+          <button type="button" class="choice-row reminder-on" aria-pressed="${r.on}">
+            <span class="tickbox" aria-hidden="true"></span><span>${REMINDER_LABELS[r.id]}</span></button>
+          <div class="reminder-when">
+            <select class="rem-day" aria-label="Day">${DAY_NAMES.map((n, i) => `<option value="${i}" ${i === r.day ? "selected" : ""}>${n}</option>`).join("")}</select>
+            <input class="rem-time" type="time" value="${r.time}" aria-label="Time">
+          </div>
+        </div>`
+      )
+      .join("")}</div>
+    <p class="hint" id="rem-saved">New Zealand time. Sent within 15 minutes of the time set.</p>
+    ${deviceHtml}
+    <p class="error" id="push-error" role="alert"></p>`;
+
+  // Save any change to the times straight away
+  async function saveTimes() {
+    const out = [...box.querySelectorAll(".reminder-row")].map((row) => {
+      const base = reminders.find((r) => r.id === row.dataset.id);
+      return {
+        ...base,
+        on: row.querySelector(".reminder-on").getAttribute("aria-pressed") === "true",
+        day: Number(row.querySelector(".rem-day").value),
+        time: row.querySelector(".rem-time").value || base.time,
+      };
+    });
+    const { data: fresh } = await DB.client.from("profile").select("settings").eq("user_id", user.id).maybeSingle();
+    const { error } = await DB.client.from("profile").upsert({ user_id: user.id, settings: { ...((fresh && fresh.settings) || {}), reminders: out } });
+    document.getElementById("rem-saved").textContent = error ? `Not saved: ${error.message}` : "Saved. New Zealand time. Sent within 15 minutes of the time set.";
+  }
+  box.querySelectorAll(".reminder-on").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      btn.setAttribute("aria-pressed", btn.getAttribute("aria-pressed") !== "true");
+      saveTimes();
+    })
+  );
+  box.querySelectorAll(".rem-day, .rem-time").forEach((el) => el.addEventListener("change", saveTimes));
+
+  const errorBox = document.getElementById("push-error");
+  const onBtn = document.getElementById("push-on");
+  if (onBtn) {
+    onBtn.addEventListener("click", async () => {
+      onBtn.disabled = true;
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") throw new Error("Notifications weren't allowed.");
+        const sub = await state.reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlKeyToBytes(CONFIG.VAPID_PUBLIC_KEY),
+        });
+        const json = sub.toJSON();
+        const { error } = await DB.client.from("push_subscriptions").upsert(
+          { endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth, device: DB.deviceName() },
+          { onConflict: "endpoint" }
+        );
+        if (error) throw error;
+        renderReminderSettings();
+      } catch (error) {
+        errorBox.textContent = error.message;
+        onBtn.disabled = false;
+      }
+    });
+  }
+  const testBtn = document.getElementById("push-test");
+  if (testBtn) {
+    testBtn.addEventListener("click", async () => {
+      testBtn.disabled = true;
+      testBtn.textContent = "Sending…";
+      const { data, error } = await DB.client.functions.invoke("send-reminders", { body: { test: true } });
+      testBtn.disabled = false;
+      testBtn.textContent = "Send a test";
+      errorBox.textContent = error
+        ? `Couldn't send: ${error.message}`
+        : data && data.sent
+          ? ""
+          : "Sent to no devices. Try turning reminders off and on again.";
+    });
+  }
+  const offBtn = document.getElementById("push-off");
+  if (offBtn) {
+    offBtn.addEventListener("click", async () => {
+      const endpoint = state.sub.endpoint;
+      await state.sub.unsubscribe().catch(() => {});
+      await DB.client.from("push_subscriptions").delete().eq("endpoint", endpoint);
+      renderReminderSettings();
+    });
+  }
+}
+
 async function renderShopSettings() {
   const box = document.getElementById("shops-settings");
   if (!box) return;
