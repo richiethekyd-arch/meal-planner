@@ -750,3 +750,6 @@ form.sheet { overflow-y: auto; }
 .bought-btn strong { text-decoration: underline dotted; text-underline-offset: 3px; white-space: nowrap; }
 .bought-btn:active { background: var(--line); }
 .quick-amounts { margin-bottom: 12px; }
+
+/* Space between a hint and the next field */
+.hint + .field { margin-top: 14px; }
