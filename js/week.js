@@ -130,8 +130,8 @@ const Week = (() => {
     const stapleRows = SLOTS.map((slot) => {
       const name = mealName(week.staples[slot.id]);
       return `<button class="list-row" data-slot="${slot.id}">
-        <span class="list-text"><strong>${slot.label}</strong><small>${slot.days}</small></span>
-        <span class="staple-value ${name ? "" : "muted"}">${name ? escapeHtml(name) : "None"}</span>
+        <span class="list-text">${name ? `<strong>${escapeHtml(name)}</strong>` : `<span class="muted">None</span>`}
+          <small>${slot.label} · ${slot.days}</small></span>
         ${CHEVRON}</button>`;
     }).join("");
 
