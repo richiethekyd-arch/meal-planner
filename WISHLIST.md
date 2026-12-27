@@ -21,6 +21,10 @@ Add things as you use the app: just tell Claude and it will add them here.
 - Pantry: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
   - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
 
+- Stock take: edit an item straight from the stock take list (e.g. rename "Onion" to "Brown onion", or add "Red onion" as a separate item), without leaving and losing the counts entered so far.
+  - Today you can rename from the Pantry tab item page, but not mid stock take.
+  - Renaming changes it in every meal too. Splitting one item into two (brown and red onion) would also need a way to choose which meals use which.
+
 ## Small things Claude noticed while building
 
 - The shop box on a meal's ingredient row has no little arrow, so it isn't obvious you can tap it to change shop.
