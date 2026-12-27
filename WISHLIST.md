@@ -20,6 +20,9 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Example: cheese slices. Count and use them as slices (2 per burger, "5 left" at the stock take), but they're bought in a packet of 10. If you need 4 more slices, the list says "1 packet (10 slices)", not "4 slices".
   - Same idea covers rice: use 300 g in a recipe, buy a 1 kg bag, list says "1 bag".
   - Builds on the existing "one unit everywhere" rule: slices or grams stay the unit for recipes and stock take; the pack size is just extra info for shopping, rounded up.
+  - But pack sizes vary, and often you only decide at the shop (rice in 500 g or 1 kg; milk in 250 ml, 500 ml, 1 L or 2 L; slices in packs of 5, 10 or 20).
+  - So the list should always show how much you actually need (e.g. "need 800 g"), with a usual pack size as a hint, not fixed.
+  - Open question: when ticking an item off, should you be able to say what you actually bought (e.g. "2 L milk"), so the stock goes up by the right amount? Ties in with the "almost live stock" idea above.
 
 - Pantry: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
   - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
