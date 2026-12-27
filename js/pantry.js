@@ -168,7 +168,7 @@ const Pantry = (() => {
         ${(() => {
           const n = issueCount(findIssues(d));
           return `<a class="card list-row tidy-link" href="#pantry/tidy">
-            <span class="list-text"><strong>Tidy up</strong><small>${n ? `${n} thing${n > 1 ? "s" : ""} to look at: duplicates, missing units…` : "Check for duplicates and gaps"}</small></span>
+            <span class="list-text"><strong>Tidy up</strong><small>${n ? `${n} thing${n > 1 ? "s" : ""} to look at: duplicates, missing shops…` : "Check for duplicates and gaps"}</small></span>
             ${n ? `<span class="tidy-badge">${n}</span>` : ""}${CHEVRON}</a>`;
         })()}
         <a class="fab" href="#pantry/new" aria-label="Add a pantry item">
@@ -599,7 +599,7 @@ const Pantry = (() => {
 
   // ---------- Tidy up: likely duplicates and gaps ----------
   // Looks through every item and lists what's worth a look:
-  // names that look like the same thing, missing units or shops, never counted,
+  // names that look like the same thing, items with no shop,
   // and leftovers that aren't in the pantry or any meal.
   function findIssues(d) {
     const dismissed = new Set(d.notDuplicates || []);
@@ -623,13 +623,11 @@ const Pantry = (() => {
     const sorted = [...d.ingredients].sort((x, y) => x.name.localeCompare(y.name));
     return {
       dupes,
-      noUnit: sorted.filter((i) => used(i) && !i.unit),
       noShop: sorted.filter((i) => used(i) && !i.shop_id),
-      notCounted: sorted.filter((i) => i.storage && !d.stock[i.id]),
       unused: sorted.filter((i) => !used(i)),
     };
   }
-  const issueCount = (x) => x.dupes.length + x.noUnit.length + x.noShop.length + x.notCounted.length + x.unused.length;
+  const issueCount = (x) => x.dupes.length + x.noShop.length + x.unused.length;
 
   function renderTidy(screen) {
     withData(screen, (d) => {
@@ -659,9 +657,7 @@ const Pantry = (() => {
           <small>${d.ingredients.length} items checked</small></div>
         ${total ? "" : `<div class="card empty"><h2>Nothing to tidy</h2><p>No likely duplicates or gaps.</p></div>`}
         ${section("Might be the same item", "Tap to merge them into one, or mark them as different.", dupeRows)}
-        ${section("No unit", "Set a unit so amounts add up on the shopping list.", x.noUnit.map((i) => itemRow(i, "")))}
         ${section("No shop", "These show under \"No shop\" on the shopping list.", x.noShop.map((i) => itemRow(i, "")))}
-        ${section("Never counted", "Count these at the next stock take, or set an amount.", x.notCounted.map((i) => itemRow(i, "")))}
         ${section("Not used anywhere", "Left over from old meals. Delete them, or tap to add to the pantry.", unusedRows)}`;
 
       screen.querySelectorAll(".tidy-dupe").forEach((btn) =>
