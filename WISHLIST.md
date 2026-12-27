@@ -52,7 +52,7 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 - ~~Scan the pantry for duplicates and things to fix.~~ Done: Pantry → Tidy up lists likely duplicates (merge or mark as different), items with no shop, and leftovers not used anywhere.
 
-- Optional add-ons for meals: mark some ingredients as optional (e.g. pickles, jalapeños on a beef burger) and choose them each time the meal is planned, like ordering at McDonald's. Regular ingredients could be left off too. The base meal stays the same.
+- ~~Optional add-ons for meals.~~ Done: "Add-on" button on an ingredient in the meal editor; tap a planned dinner on the Week tab to choose add-ons or leave things off for that day. Original: mark some ingredients as optional (e.g. pickles, jalapeños on a beef burger) and choose them each time the meal is planned, like ordering at McDonald's. Regular ingredients could be left off too. The base meal stays the same.
   - Idea: in the meal editor, tick "optional" on an ingredient. On the Week tab, tapping a planned dinner shows its add-ons to switch on or off for that day.
   - The shopping list and "had it" stock only count the add-ons chosen.
 

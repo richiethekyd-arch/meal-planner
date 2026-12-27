@@ -77,7 +77,7 @@ const Week = (() => {
     const mealData = await Meals.load();
     await seedStaplesIfNeeded(mealData.meals);
     const [dinners, staples] = await Promise.all([
-      db.from("plan_dinners").select("day, meal_id, eaten_at").gte("day", isoDate(monday)).lte("day", isoDate(addDays(monday, 6))),
+      db.from("plan_dinners").select("day, meal_id, eaten_at, choices").gte("day", isoDate(monday)).lte("day", isoDate(addDays(monday, 6))),
       db.from("staples").select("slot, meal_id"),
     ]);
     for (const res of [dinners, staples]) if (res.error) throw res.error;
@@ -85,6 +85,8 @@ const Week = (() => {
       meals: mealData.meals,
       dinners: Object.fromEntries(dinners.data.map((d) => [d.day, d.meal_id])),
       eaten: Object.fromEntries(dinners.data.filter((d) => d.eaten_at).map((d) => [d.day, true])),
+      choices: Object.fromEntries(dinners.data.map((d) => [d.day, d.choices || {}])),
+      ingredients: mealData.ingredients,
       staples: Object.fromEntries(staples.data.map((s) => [s.slot, s.meal_id])),
     };
   }
@@ -121,13 +123,14 @@ const Week = (() => {
         const key = isoDate(date);
         const name = mealName(week.dinners[key]);
         const eaten = !!week.eaten[key];
+        const tweaks = tweakText(week, week.dinners[key], week.choices[key]);
         // Once the day comes, a planned dinner can be ticked as had (takes it off the stock)
         const canEat = name && key <= today;
         return `<div class="day-wrap ${key === today ? "is-today" : ""} ${eaten ? "is-eaten" : ""}">
           <button class="list-row day-row" data-day="${key}">
             <span class="day-label"><strong>${date.toLocaleDateString("en-NZ", { weekday: "short" })}</strong>
               <small>${date.getDate()}</small></span>
-            <span class="list-text">${name ? `<strong>${escapeHtml(name)}</strong>${eaten ? "<small>Had it · taken off stock</small>" : ""}` : `<span class="muted">Pick dinner</span>`}</span>
+            <span class="list-text">${name ? `<strong>${escapeHtml(name)}</strong>${tweaks ? `<small class="tweaks">${escapeHtml(tweaks)}</small>` : ""}${eaten ? "<small>Had it · taken off stock</small>" : ""}` : `<span class="muted">Pick dinner</span>`}</span>
             ${canEat ? "" : CHEVRON}</button>
           ${canEat ? `<button class="eat-btn" data-eat="${key}" aria-pressed="${eaten}" aria-label="${eaten ? "Undo: had" : "Had"} ${escapeHtml(name)}">
             <span class="tickbox" aria-hidden="true"></span></button>` : ""}
@@ -162,38 +165,42 @@ const Week = (() => {
     document.getElementById("prev-week").addEventListener("click", () => { weekOffset--; render(screen); });
     document.getElementById("next-week").addEventListener("click", () => { weekOffset++; render(screen); });
 
-    // Tap a day to pick its dinner
+    // Tap a day: pick its dinner, or (once picked) tune it with add-ons
     screen.querySelectorAll("[data-day]").forEach((row) =>
       row.addEventListener("click", async () => {
         const day = row.dataset.day;
         const date = new Date(day + "T12:00:00");
-        const choice = await pickFrom({
-          title: `Dinner, ${date.toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "short" })}`,
-          options: week.meals.filter((m) => m.type === "dinner").map((m) => ({ id: m.id, label: m.name })),
-          selected: week.dinners[day] || null,
-          clearLabel: week.dinners[day] ? "No dinner planned" : "",
-        });
-        if (choice === undefined) return;
-        await save(screen, () =>
-          // A new meal for the day starts as not had yet
-          DB.client.from("plan_dinners").upsert({ user_id: currentUserId, day, meal_id: choice, eaten_at: null })
-        );
-      })
-    );
-
-    // Tick a dinner as had (or untick it)
-    screen.querySelectorAll("[data-eat]").forEach((btn) =>
-      btn.addEventListener("click", async () => {
-        const day = btn.dataset.eat;
-        const nowEaten = !week.eaten[day];
-        btn.setAttribute("aria-pressed", nowEaten);
-        btn.closest(".day-wrap").classList.toggle("is-eaten", nowEaten);
-        await save(screen, () =>
-          DB.client
-            .from("plan_dinners")
-            .update({ eaten_at: nowEaten ? new Date().toISOString() : null })
-            .eq("day", day)
-        );
+        const dayName = date.toLocaleDateString("en-NZ", { weekday: "long", day: "numeric", month: "short" });
+        const pickMeal = async () => {
+          const choice = await pickFrom({
+            title: `Dinner, ${dayName}`,
+            options: week.meals.filter((m) => m.type === "dinner").map((m) => ({ id: m.id, label: m.name })),
+            selected: week.dinners[day] || null,
+            clearLabel: week.dinners[day] ? "No dinner planned" : "",
+          });
+          if (choice === undefined) return;
+          // A new meal for the day starts as not had yet, with its usual ingredients
+          const res = await saveQuiet(() =>
+            DB.client.from("plan_dinners").upsert({ user_id: currentUserId, day, meal_id: choice, eaten_at: null, choices: {} })
+          );
+          if (!res) return;
+          week.dinners[day] = choice;
+          week.choices[day] = {};
+          const meal = week.meals.find((m) => m.id === choice);
+          // Straight on to the add-ons if the meal has any
+          if (meal && meal.meal_ingredients.some((mi) => mi.optional)) await tune(meal);
+          render(screen);
+        };
+        const tune = async (meal) => {
+          const result = await dayPanel(week, meal, week.choices[day] || {}, dayName);
+          if (result === "change") return pickMeal();
+          if (!result) return;
+          await save(screen, () => DB.client.from("plan_dinners").update({ choices: result }).eq("day", day));
+        };
+        if (!currentUserId) currentUserId = (await DB.currentUser()).id;
+        const meal = week.meals.find((m) => m.id === week.dinners[day]);
+        if (meal) await tune(meal);
+        else await pickMeal();
       })
     );
 
@@ -216,6 +223,81 @@ const Week = (() => {
   }
 
   let currentUserId = null;
+
+  // A short note of the day's changes, e.g. "+ Jalapeños · no Lettuce"
+  function tweakText(week, mealId, choices) {
+    const meal = week.meals.find((m) => m.id === mealId);
+    if (!meal || !choices) return "";
+    const name = (id) => (week.ingredients.find((i) => i.id === id) || {}).name;
+    const parts = [];
+    for (const mi of meal.meal_ingredients) {
+      const on = choices[mi.ingredient_id] ?? !mi.optional;
+      if (mi.optional && on) parts.push(`+ ${name(mi.ingredient_id)}`);
+      if (!mi.optional && !on) parts.push(`no ${name(mi.ingredient_id)}`);
+    }
+    return parts.join(" · ");
+  }
+
+  // Slide-up panel for a planned dinner: add-ons and usual ingredients to switch on or off.
+  // Resolves with the new choices, "change" to pick another meal, or null if closed.
+  function dayPanel(week, meal, choices, dayName) {
+    return new Promise((resolve) => {
+      const name = (id) => (week.ingredients.find((i) => i.id === id) || {}).name || "";
+      const state = {};
+      meal.meal_ingredients.forEach((mi) => (state[mi.ingredient_id] = choices[mi.ingredient_id] ?? !mi.optional));
+      const rowHtml = (mi) => `<button type="button" class="choice-row" data-ing="${mi.ingredient_id}" aria-pressed="${state[mi.ingredient_id]}">
+          <span class="tickbox" aria-hidden="true"></span><span>${escapeHtml(name(mi.ingredient_id))}</span></button>`;
+      const addOns = meal.meal_ingredients.filter((mi) => mi.optional);
+      const usual = meal.meal_ingredients.filter((mi) => !mi.optional);
+      const sheet = document.createElement("div");
+      sheet.className = "sheet-backdrop";
+      sheet.innerHTML = `
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="${escapeHtml(meal.name)}">
+          <div class="sheet-handle"></div>
+          <h2>${escapeHtml(meal.name)}<small class="muted" style="display:block;font-size:0.85rem;font-weight:400">${escapeHtml(dayName)}</small></h2>
+          <div class="choice-list">
+            ${addOns.length ? `<div class="choice-label">Add-ons</div>${addOns.map(rowHtml).join("")}` : ""}
+            ${usual.length ? `<div class="choice-label">Usual ingredients (untick to leave off)</div>${usual.map(rowHtml).join("")}` : ""}
+          </div>
+          <button type="button" class="btn btn-primary" data-act="done">Done</button>
+          <button type="button" class="btn btn-soft top-gap" data-act="change">Change meal</button>
+        </div>`;
+      function close(value) {
+        sheet.classList.remove("open");
+        setTimeout(() => sheet.remove(), 200);
+        resolve(value);
+      }
+      sheet.querySelectorAll(".choice-row").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.ing;
+          state[id] = !state[id];
+          btn.setAttribute("aria-pressed", state[id]);
+        })
+      );
+      sheet.querySelector('[data-act="done"]').addEventListener("click", () => {
+        // Only keep what differs from the meal's normal setup
+        const out = {};
+        meal.meal_ingredients.forEach((mi) => {
+          if (state[mi.ingredient_id] !== !mi.optional) out[mi.ingredient_id] = state[mi.ingredient_id];
+        });
+        close(out);
+      });
+      sheet.querySelector('[data-act="change"]').addEventListener("click", () => close("change"));
+      sheet.addEventListener("click", (e) => e.target === sheet && close(null));
+      document.body.appendChild(sheet);
+      requestAnimationFrame(() => sheet.classList.add("open"));
+    });
+  }
+
+  // Saves without redrawing; returns true if it worked
+  async function saveQuiet(write) {
+    const { error } = await write();
+    if (error) {
+      alert(/fetch|network/i.test(error.message || "") ? "No internet connection, so that wasn't saved." : `Couldn't save: ${error.message}`);
+      return false;
+    }
+    return true;
+  }
 
   async function save(screen, write) {
     if (!currentUserId) currentUserId = (await DB.currentUser()).id;

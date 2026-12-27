@@ -115,7 +115,7 @@ const Meals = (() => {
     const [shops, ingredients, meals] = await Promise.all([
       db.from("shops").select("*").order("position"),
       db.from("ingredients").select("*").order("name"),
-      db.from("meals").select("*, meal_ingredients(id, ingredient_id, quantity, position)").order("name"),
+      db.from("meals").select("*, meal_ingredients(id, ingredient_id, quantity, position, optional)").order("name"),
     ]);
     for (const res of [shops, ingredients, meals]) if (res.error) throw res.error;
 
@@ -193,9 +193,11 @@ const Meals = (() => {
       setTitle(meal.name);
 
       // Ingredients grouped by shop, in shop order
-      const rows = meal.meal_ingredients
+      const allRows = meal.meal_ingredients
         .map((mi) => ({ mi, ing: ingredientById(d, mi.ingredient_id) }))
         .filter((r) => r.ing);
+      const rows = allRows.filter((r) => !r.mi.optional);
+      const addOns = allRows.filter((r) => r.mi.optional);
       const shopOrder = [...d.shops.map((s) => s.id), null];
       const byShop = shopOrder
         .map((shopId) => {
@@ -221,6 +223,14 @@ const Meals = (() => {
         <span class="type-chip type-${meal.type}">${typeLabel(meal.type)}</span>
         <div class="section-label">Ingredients</div>
         <div class="card">${byShop || `<p class="muted">No ingredients yet.</p>`}</div>
+        ${addOns.length ? `<div class="section-label">Add-ons</div>
+        <div class="card">${addOns
+          .map((r) => {
+            const amount = formatAmount(r.mi.quantity, r.ing.unit);
+            return `<div class="ing-row"><span>${escapeHtml(r.ing.name)}</span><span class="muted">${amount ? escapeHtml(amount) : ""}</span></div>`;
+          })
+          .join("")}</div>
+        <p class="hint">Choose add-ons each time you plan it, by tapping the day on the Week tab.</p>` : ""}
         <div class="section-label">Recipe</div>
         <div class="card">${text(meal.recipe, "No recipe yet.")}</div>
         <div class="section-label">Cooking notes</div>
@@ -243,7 +253,7 @@ const Meals = (() => {
         ? meal.meal_ingredients
             .map((mi) => {
               const ing = ingredientById(d, mi.ingredient_id);
-              return ing && { name: ing.name, quantity: mi.quantity ?? "", unit: ing.unit, shop_id: ing.shop_id };
+              return ing && { name: ing.name, quantity: mi.quantity ?? "", unit: ing.unit, shop_id: ing.shop_id, optional: !!mi.optional };
             })
             .filter(Boolean)
         : [];
@@ -264,7 +274,7 @@ const Meals = (() => {
           <div class="section-label">Ingredients</div>
           <div id="ing-rows"></div>
           <button type="button" class="btn btn-soft" id="add-ing">+ Add ingredient</button>
-          <p class="hint">Each ingredient has one unit and one shop, shared by every meal. Changing them here changes them everywhere.</p>
+          <p class="hint">Tap "Add-on" for extras you choose each time you plan the meal (e.g. jalapeños). Each ingredient has one unit and one shop, shared by every meal. Changing them here changes them everywhere.</p>
 
           <label class="field top-gap"><span>Recipe</span>
             <textarea name="recipe" rows="6" placeholder="Steps to cook it">${escapeHtml(meal ? meal.recipe : "")}</textarea>
@@ -301,6 +311,7 @@ const Meals = (() => {
         el.innerHTML = `
           <div class="ing-top">
             <input class="ing-name" list="ingredient-names" placeholder="Ingredient" value="${escapeHtml(row.name)}" autocomplete="off" aria-label="Ingredient">
+            <button type="button" class="opt-btn" aria-pressed="${!!row.optional}" aria-label="Add-on (optional)">Add-on</button>
             <button type="button" class="icon-btn remove" aria-label="Remove ingredient">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
@@ -311,6 +322,8 @@ const Meals = (() => {
             <select class="ing-shop" aria-label="Shop">${shopOptions(row.shop_id)}</select>
           </div>`;
         el.querySelector(".remove").addEventListener("click", () => el.remove());
+        const opt = el.querySelector(".opt-btn");
+        opt.addEventListener("click", () => opt.setAttribute("aria-pressed", opt.getAttribute("aria-pressed") !== "true"));
         // Picking an existing ingredient fills in its unit and shop
         el.querySelector(".ing-name").addEventListener("change", (e) => {
           const known = d.ingredients.find((i) => i.name.toLowerCase() === e.target.value.trim().toLowerCase());
@@ -342,6 +355,7 @@ const Meals = (() => {
             quantityText: el.querySelector(".ing-qty").value.trim().replace(",", "."),
             unit: el.querySelector(".ing-unit").value.trim(),
             shop_id: el.querySelector(".ing-shop").value || null,
+            optional: el.querySelector(".opt-btn").getAttribute("aria-pressed") === "true",
           }))
           .filter((r) => r.name);
         const badQty = rows.find((r) => r.quantityText && isNaN(Number(r.quantityText)));
@@ -455,6 +469,7 @@ const Meals = (() => {
           ingredient_id: ingredientIds[position],
           quantity: row.quantityText === "" ? null : Number(row.quantityText),
           position,
+          optional: !!row.optional,
         }))
       );
       if (error) throw error;

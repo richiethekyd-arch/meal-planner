@@ -765,3 +765,37 @@ form.sheet { overflow-y: auto; }
 .tidy-summary small { color: var(--muted); }
 .tidy-hint { margin: -2px 4px 8px; }
 .tidy-go { padding: 8px 14px; font-size: 0.9rem; }
+
+/* ---------- Meal add-ons ---------- */
+.ing-top .ing-name { min-width: 0; }
+.opt-btn {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.opt-btn[aria-pressed="true"] { background: var(--warm-soft); border-color: var(--warm); color: var(--warm); }
+.ing-edit:has(.opt-btn[aria-pressed="true"]) { box-shadow: inset 4px 0 0 var(--warm); }
+
+/* Day panel on the Week tab: switch ingredients on or off for that day */
+.choice-list { max-height: 50vh; overflow-y: auto; margin-bottom: 12px; }
+.choice-row {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 52px; padding: 6px 4px; border: none; background: transparent;
+  border-bottom: 1px solid var(--line); text-align: left; color: inherit;
+}
+.choice-row .tickbox { width: 26px; height: 26px; }
+.choice-row[aria-pressed="true"] .tickbox { background: var(--accent); border-color: var(--accent); }
+.choice-row[aria-pressed="true"] .tickbox::after {
+  content: ""; width: 7px; height: 12px; margin-top: -3px;
+  border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+.choice-row span:last-child { flex: 1; }
+.choice-row small { display: block; color: var(--muted); }
+.choice-label { margin: 10px 4px 2px; font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.day-row .list-text small.tweaks { color: var(--warm); }

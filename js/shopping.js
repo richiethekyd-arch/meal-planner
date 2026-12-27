@@ -58,28 +58,32 @@ const Shopping = (() => {
     await sendPending().catch(() => {});
     const d = await Pantry.load();
     const [dinners, staples, ticks, extras] = await Promise.all([
-      DB.client.from("plan_dinners").select("day, meal_id").gte("day", week).lte("day", sunday),
+      DB.client.from("plan_dinners").select("day, meal_id, choices").gte("day", week).lte("day", sunday),
       DB.client.from("staples").select("slot, meal_id"),
       DB.client.from("shopping_ticks").select("ingredient_id, amount").eq("week", week),
       DB.client.from("shopping_extras").select("id, name, shop_id, ticked").eq("week", week).order("created_at"),
     ]);
     for (const res of [dinners, staples, ticks, extras]) if (res.error) throw res.error;
 
-    // How many times each meal is eaten this week
-    const times = new Map();
-    const add = (mealId, n) => mealId && times.set(mealId, (times.get(mealId) || 0) + n);
-    dinners.data.forEach((row) => add(row.meal_id, 1));
+    // Every meal eaten this week: each dinner once (with that day's add-ons),
+    // each staple as many times as it's eaten
+    const servings = []; // { meal, count, choices }
+    dinners.data.forEach((row) => {
+      const meal = d.meals.find((m) => m.id === row.meal_id);
+      if (meal) servings.push({ meal, count: 1, choices: row.choices || {} });
+    });
     staples.data.forEach((row) => {
       const slot = Week.SLOTS.find((s) => s.id === row.slot);
-      if (slot) add(row.meal_id, slot.times);
+      const meal = d.meals.find((m) => m.id === row.meal_id);
+      if (slot && meal) servings.push({ meal, count: slot.times, choices: {} });
     });
 
-    // Add up every ingredient across those meals
+    // Add up every ingredient across those meals (add-ons only when chosen)
     const needed = new Map(); // ingredient id -> { total, unknown, meals }
-    for (const [mealId, count] of times) {
-      const meal = d.meals.find((m) => m.id === mealId);
-      if (!meal) continue;
+    for (const { meal, count, choices } of servings) {
       for (const mi of meal.meal_ingredients) {
+        const on = choices[mi.ingredient_id] ?? !mi.optional;
+        if (!on) continue;
         const entry = needed.get(mi.ingredient_id) || { total: 0, unknown: false, meals: new Set() };
         if (mi.quantity === null || mi.quantity === undefined) entry.unknown = true;
         else entry.total += Number(mi.quantity) * count;
@@ -144,7 +148,7 @@ const Shopping = (() => {
       ticked: ticks.data.map((t) => t.ingredient_id),
       // How much went into stock for each ticked item
       bought: Object.fromEntries(ticks.data.map((t) => [t.ingredient_id, t.amount])),
-      planned: times.size > 0,
+      planned: servings.length > 0,
       savedAt: new Date().toISOString(),
     };
     // Keep any ticks still waiting to be sent
