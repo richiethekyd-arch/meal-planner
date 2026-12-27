@@ -31,6 +31,9 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Today you can rename from the Pantry tab item page, but not mid stock take.
   - Renaming changes it in every meal too. Splitting one item into two (brown and red onion) would also need a way to choose which meals use which.
 
+- Stock take status: the card shows "In progress" or "Done this week" (not just "Last done …"), and the button says "Continue" when one is under way.
+  - Needs counts to be kept as you go, so you can leave part-way (or switch from Mac to iPhone) and pick up where you left off. Today, leaving the stock take screen before saving loses what you've entered.
+
 ## Small things Claude noticed while building
 
 - The shop box on a meal's ingredient row has no little arrow, so it isn't obvious you can tap it to change shop.
