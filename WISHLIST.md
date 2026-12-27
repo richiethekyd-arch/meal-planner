@@ -12,6 +12,8 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Worth checking what Woolworths' own "lists" feature can take before choosing.
 - Pantry: the stock take card says when the last full stock take was, but not when items were last changed by hand in between. Maybe show "last updated" too. _Review after a week or two: only worth it if you top up the pantry between stock takes._
 
+- Stock take: tapping − or + quickly makes the iPhone zoom in on the screen. It shouldn't zoom at all. _(Small fix: tell the buttons to ignore double-tap zoom.)_
+
 ## Small things Claude noticed while building
 
 - The shop box on a meal's ingredient row has no little arrow, so it isn't obvious you can tap it to change shop.
