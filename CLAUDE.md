@@ -50,7 +50,7 @@ Richard does not write code. You build the app and explain decisions in plain En
 
 - Tracks pantry and fridge stock over time, including basics like salt, pepper, oil and sauces
 - Updated by hand at the Sunday stock take. Between stock takes it's almost live: ticking a shopping item adds it, ticking a dinner as had takes its ingredients off (changed 27 Dec from "nothing is deducted automatically").
-- Household supplies are tracked too (a "Household" place), and any item can have a "keep at least" level that puts it on the shopping list when stock drops below it (added 27 Dec)
+- Household supplies are tracked too (a "Household supplies" place; food basics like salt and pepper stay in Pantry), and any item can have a "keep at least" level that puts it on the shopping list when stock drops below it (added 27 Dec)
 - Each ingredient uses the same unit everywhere (in recipes and in the pantry) so that stock can be taken off the shopping list
 
 ### Reminders

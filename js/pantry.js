@@ -9,7 +9,7 @@ const Pantry = (() => {
     { id: "pantry", label: "Pantry" },
     { id: "fridge", label: "Fridge" },
     { id: "freezer", label: "Freezer" },
-    { id: "household", label: "Household" },
+    { id: "household", label: "Household supplies", short: "Household" }, // not food: toilet paper, soap...
   ];
 
   // Best guesses for where the starting ingredients live (easy to change on each item)
@@ -447,7 +447,7 @@ const Pantry = (() => {
           </label>
           <div class="field"><span>Kept in</span>
             <div class="segmented" role="group" aria-label="Kept in">
-              ${PLACES.map((p) => `<button type="button" data-place="${p.id}" aria-pressed="${p.id === place}">${p.label}</button>`).join("")}
+              ${PLACES.map((p) => `<button type="button" data-place="${p.id}" aria-pressed="${p.id === place}">${p.short || p.label}</button>`).join("")}
             </div>
           </div>
           <div class="two-col">

@@ -41,7 +41,7 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 - ~~Keep the phone awake on the Shopping tab, with a setting for how long.~~ Done: Settings → "Keep screen on while shopping" (Off, 10 min, 30 min, 1 hour; set per device).
 
-- ~~Household supplies too.~~ Done 27 Dec: "Household" place in the Pantry, "Keep at least" level on any item, app renamed Meals & Shopping. Original: Household supplies too, not just food: toilet paper, soap, cleaning products and so on, so it's a "meals and shopping" planner.
+- ~~Household supplies too.~~ Done 27 Dec: "Household supplies" place in the Pantry (salt, pepper and other food stay in Pantry), "Keep at least" level on any item, app renamed Meals & Shopping. Original: Household supplies too, not just food: toilet paper, soap, cleaning products and so on, so it's a "meals and shopping" planner.
   - Idea: a "Household" place in the Pantry (next to Pantry, Fridge, Freezer), counted at the stock take like everything else.
   - Each item gets a "keep at least" level (e.g. 4 rolls of toilet paper); when stock drops below it, it goes on the shopping list automatically. (Food comes from the meal plan; household items come from these levels.)
   - Could also suit basics like salt, oil and sauces that aren't tied to one meal.
