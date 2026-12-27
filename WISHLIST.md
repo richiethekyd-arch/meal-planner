@@ -1,6 +1,6 @@
 # Meals & Shopping – wish list
 
-Improvements to look at before stage 7 (reminders).
+Improvements and ideas. Version 1 (all 7 stages) is finished.
 Add things as you use the app: just tell Claude and it will add them here.
 
 ## From using the app
@@ -64,7 +64,7 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 ## Still to build
 
-- Stage 7: reminders (Sunday 7:30pm plan and stock take, Monday 4pm shopping), times editable in Settings.
+- ~~Stage 7: reminders.~~ Done 27 Dec: web push from a Supabase function on a 15-minute schedule; times in Settings; tested on iPhone.
 
 ## Later, not version 1
 

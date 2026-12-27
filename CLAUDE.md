@@ -82,6 +82,8 @@ Richard does not write code. You build the app and explain decisions in plain En
 6. Shopping list: built from the plan, quantities added up, stock taken off, grouped by shop, tick-off, and shops editable in Settings
 7. Reminders: push notifications on the Supabase schedule, with times editable in Settings
 
+All 7 stages done 27 Dec. Reminder setup lives in supabase/functions/send-reminders (deployed by pasting into the Supabase dashboard editor, "Verify JWT" off) and supabase/11_reminders.sql. Its secrets (VAPID keys, CRON_SECRET) are in ~/.meal-planner-secrets.json on Richard's Mac and in Supabase → Edge Functions → Secrets, never in Git. This Supabase project grants no table access automatically, including to service_role, so new tables need explicit grants.
+
 ## Starting data
 
 Dinners (ingredients by shop). Richard will fill in quantities in the app.
