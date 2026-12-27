@@ -164,7 +164,7 @@ const Shopping = (() => {
     if (!packs) return "";
     const name = item.pack_name || "pack";
     const size = `${num(item.pack_size)}${item.unit ? " " + item.unit : ""}`;
-    return `usually ${size} ${name} → ${packs} ${name}${packs > 1 ? "s" : ""}`;
+    return `≈ ${packs} ${name}${packs > 1 ? "s" : ""} of ${size}`;
   }
   // What goes into stock when ticked: whole usual packs if set, otherwise the amount needed
   function boughtAmount(item) {

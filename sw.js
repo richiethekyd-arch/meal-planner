@@ -3,7 +3,7 @@
 // It always tries the internet first, so new versions show up straight away,
 // and only uses the saved copy when there's no signal.
 
-const CACHE = "meal-planner-v11";
+const CACHE = "meal-planner-v12";
 
 // Supabase's add-on, loaded from a public library site
 const SUPABASE_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
@@ -50,8 +50,10 @@ self.addEventListener("fetch", (event) => {
   const ours = new URL(req.url).origin === self.location.origin || req.url === SUPABASE_LIB;
   if (req.method !== "GET" || !ours) return;
 
+  // "no-cache" checks with GitHub every time, so after an update the phone
+  // never mixes old and new files (it still uses the saved copy with no signal).
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-cache" })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((cache) => cache.put(req, copy));
