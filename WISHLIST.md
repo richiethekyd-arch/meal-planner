@@ -18,6 +18,9 @@ Add things as you use the app: just tell Claude and it will add them here.
   - This changes a version 1 rule ("nothing is deducted automatically"), but only when you tick it, so the stock stays roughly right between Sunday stock takes.
   - Related idea: count things one way at the stock take (e.g. 2 bags of rice) and measure them another way in recipes (e.g. 300 g). Right now each ingredient has one unit everywhere, so this would need a "1 bag = 1 kg" style conversion per ingredient.
 
+- Pantry: when adding a new item, check for anything similar already there (e.g. "Tomatoes" vs "Tomato", "Olive oil" vs "Oil") and ask "Is this the same as X, or a new item?"
+  - Today it only catches an exact name match. Worth doing the same check when adding ingredients to a meal.
+
 ## Small things Claude noticed while building
 
 - The shop box on a meal's ingredient row has no little arrow, so it isn't obvious you can tap it to change shop.
