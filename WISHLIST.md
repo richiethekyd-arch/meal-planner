@@ -10,6 +10,7 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Note: neither site lets other apps add things to your online trolley, so a one-tap "order" isn't possible.
   - What is possible: a "Copy list" or "Share" button that gives you the list as plain text (just that shop's items) to paste into the store's search or shopping list, or to send to yourself.
   - Worth checking what Woolworths' own "lists" feature can take before choosing.
+- Pantry: the stock take card says when the last full stock take was, but not when items were last changed by hand in between. Maybe show "last updated" too. _Review after a week or two: only worth it if you top up the pantry between stock takes._
 
 ## Small things Claude noticed while building
 
