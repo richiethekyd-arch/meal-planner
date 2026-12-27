@@ -6,6 +6,10 @@ Add things as you use the app: just tell Claude and it will add them here.
 ## From using the app
 
 - ~~Tab order should follow the routine: Week, Pantry, Shopping, then Meals last (Meals is more like setup).~~ Done 27 Dec.
+- Order online: send the shopping list to Woolworths or Pak'nSave to order, instead of shopping by hand.
+  - Note: neither site lets other apps add things to your online trolley, so a one-tap "order" isn't possible.
+  - What is possible: a "Copy list" or "Share" button that gives you the list as plain text (just that shop's items) to paste into the store's search or shopping list, or to send to yourself.
+  - Worth checking what Woolworths' own "lists" feature can take before choosing.
 
 ## Small things Claude noticed while building
 
