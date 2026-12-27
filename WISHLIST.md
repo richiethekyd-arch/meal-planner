@@ -14,6 +14,10 @@ Add things as you use the app: just tell Claude and it will add them here.
 
 - Stock take: tapping − or + quickly makes the iPhone zoom in on the screen. It shouldn't zoom at all. _(Small fix: tell the buttons to ignore double-tap zoom.)_
 
+- "I've had that meal" check: on the Week tab, tick a day's dinner once it's eaten, and its ingredients come off the current stock.
+  - This changes a version 1 rule ("nothing is deducted automatically"), but only when you tick it, so the stock stays roughly right between Sunday stock takes.
+  - Related idea: count things one way at the stock take (e.g. 2 bags of rice) and measure them another way in recipes (e.g. 300 g). Right now each ingredient has one unit everywhere, so this would need a "1 bag = 1 kg" style conversion per ingredient.
+
 ## Small things Claude noticed while building
 
 - The shop box on a meal's ingredient row has no little arrow, so it isn't obvious you can tap it to change shop.
