@@ -69,6 +69,7 @@ const Pantry = (() => {
       stock: Object.fromEntries(stock.data.map((s) => [s.ingredient_id, s])),
       lastStockTake: settings.lastStockTake,
       lastManualUpdate: settings.lastManualUpdate,
+      notDuplicates: settings.notDuplicates || [],
       draft: draft.error ? null : draft.data, // a stock take in progress, or null
     };
   }
@@ -164,6 +165,12 @@ const Pantry = (() => {
           <span class="take-go">${button}</span>
         </a>
         ${groups || `<div class="card empty"><h2>Nothing in the pantry yet</h2><p>Tap + to add an item.</p></div>`}
+        ${(() => {
+          const n = issueCount(findIssues(d));
+          return `<a class="card list-row tidy-link" href="#pantry/tidy">
+            <span class="list-text"><strong>Tidy up</strong><small>${n ? `${n} thing${n > 1 ? "s" : ""} to look at: duplicates, missing units…` : "Check for duplicates and gaps"}</small></span>
+            ${n ? `<span class="tidy-badge">${n}</span>` : ""}${CHEVRON}</a>`;
+        })()}
         <a class="fab" href="#pantry/new" aria-label="Add a pantry item">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </a>`;
@@ -475,7 +482,7 @@ const Pantry = (() => {
           <p class="hint">Optional. When you have less than this, it goes on the shopping list by itself (e.g. keep at least 4 rolls of toilet paper). On top of what meals need.</p>
           ${item ? `<p class="hint">The unit and shop are shared with every meal that uses this.</p>` : ""}
           <p class="error" id="item-error" role="alert"></p>
-          <button type="submit" class="btn btn-primary">Save</button>
+          <div class="save-bar"><button type="submit" class="btn btn-primary">Save</button></div>
           ${item ? `<button type="button" class="btn btn-quiet top-gap" id="untrack">Remove from pantry</button>` : ""}
         </form>
         ${history.length ? `<div class="section-label">History</div><div class="card">${history
@@ -485,6 +492,7 @@ const Pantry = (() => {
         <datalist id="unit-list-p">${["g", "kg", "ml", "L", "each", "pack", "can", "jar", "bag", "bottle", "bunch"].map((u) => `<option value="${u}">`).join("")}</datalist>`;
 
       const form = document.getElementById("item-form");
+      guardLeaving(form, item ? item.name : "this new item");
       let chosenPlace = place;
       form.querySelectorAll("[data-place]").forEach((btn) =>
         btn.addEventListener("click", () => {
@@ -566,7 +574,7 @@ const Pantry = (() => {
             await patchSettings({ lastManualUpdate: new Date().toISOString() });
           }
           await Meals.load(true);
-          go("pantry");
+          savedAndGo("pantry");
         } catch (error) {
           errorBox.textContent = /fetch|network/i.test(error.message || "")
             ? "No internet connection, so it wasn't saved."
@@ -583,16 +591,150 @@ const Pantry = (() => {
           const { error } = await DB.client.from("ingredients").update({ storage: "" }).eq("id", item.id);
           if (error) return (document.getElementById("item-error").textContent = error.message);
           await Meals.load(true);
-          go("pantry");
+          savedAndGo("pantry");
         });
       }
     });
+  }
+
+  // ---------- Tidy up: likely duplicates and gaps ----------
+  // Looks through every item and lists what's worth a look:
+  // names that look like the same thing, missing units or shops, never counted,
+  // and leftovers that aren't in the pantry or any meal.
+  function findIssues(d) {
+    const dismissed = new Set(d.notDuplicates || []);
+    const pairKey = (a, b) => [a.id, b.id].sort().join("+");
+    const wordCount = (n) => n.trim().split(/\s+/).length;
+    const dupes = [];
+    const seen = new Set();
+    for (const a of d.ingredients) {
+      for (const b of similarIngredients(a.name, d.ingredients)) {
+        const key = pairKey(a, b);
+        if (seen.has(key) || dismissed.has(key)) continue;
+        // Stricter than when adding: at most one extra word ("Oil" / "Olive oil" yes,
+        // "Tomato" / "Indian-flavoured canned tomatoes" no)
+        if (Math.abs(wordCount(a.name) - wordCount(b.name)) > 1) continue;
+        seen.add(key);
+        dupes.push({ a, b, key });
+      }
+    }
+    const inMeals = new Set(d.meals.flatMap((m) => m.meal_ingredients.map((mi) => mi.ingredient_id)));
+    const used = (i) => i.storage || inMeals.has(i.id);
+    const sorted = [...d.ingredients].sort((x, y) => x.name.localeCompare(y.name));
+    return {
+      dupes,
+      noUnit: sorted.filter((i) => used(i) && !i.unit),
+      noShop: sorted.filter((i) => used(i) && !i.shop_id),
+      notCounted: sorted.filter((i) => i.storage && !d.stock[i.id]),
+      unused: sorted.filter((i) => !used(i)),
+    };
+  }
+  const issueCount = (x) => x.dupes.length + x.noUnit.length + x.noShop.length + x.notCounted.length + x.unused.length;
+
+  function renderTidy(screen) {
+    withData(screen, (d) => {
+      setTitle("Tidy up");
+      const x = findIssues(d);
+      const itemRow = (i, note) => `<a class="list-row" href="#pantry/${i.id}">
+          <span class="list-text"><strong>${escapeHtml(i.name)}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ""}</span>${CHEVRON}</a>`;
+      const section = (title, hint, rows) =>
+        rows.length ? `<div class="section-label">${title} (${rows.length})</div><p class="hint tidy-hint">${hint}</p><div class="card list">${rows.join("")}</div>` : "";
+
+      const dupeRows = x.dupes.map(
+        ({ a, b, key }) => `<button class="list-row tidy-dupe" data-a="${a.id}" data-b="${b.id}" data-key="${key}">
+          <span class="list-text"><strong>${escapeHtml(a.name)} · ${escapeHtml(b.name)}</strong>
+            <small>${escapeHtml(a.unit || "no unit")} · ${escapeHtml(b.unit || "no unit")}</small></span>
+          <span class="take-go tidy-go">Check</span></button>`
+      );
+      const unusedRows = x.unused.map(
+        (i) => `<div class="extra-wrap"><a class="list-row" href="#pantry/${i.id}">
+            <span class="list-text"><strong>${escapeHtml(i.name)}</strong><small>not in the pantry or any meal</small></span></a>
+          <button class="icon-btn remove-extra tidy-delete" data-id="${i.id}" aria-label="Delete ${escapeHtml(i.name)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`
+      );
+
+      const total = issueCount(x);
+      screen.innerHTML = `
+        <div class="card tidy-summary"><strong>${total ? `${total} thing${total > 1 ? "s" : ""} to look at` : "All tidy"}</strong>
+          <small>${d.ingredients.length} items checked</small></div>
+        ${total ? "" : `<div class="card empty"><h2>Nothing to tidy</h2><p>No likely duplicates or gaps.</p></div>`}
+        ${section("Might be the same item", "Tap to merge them into one, or mark them as different.", dupeRows)}
+        ${section("No unit", "Set a unit so amounts add up on the shopping list.", x.noUnit.map((i) => itemRow(i, "")))}
+        ${section("No shop", "These show under \"No shop\" on the shopping list.", x.noShop.map((i) => itemRow(i, "")))}
+        ${section("Never counted", "Count these at the next stock take, or set an amount.", x.notCounted.map((i) => itemRow(i, "")))}
+        ${section("Not used anywhere", "Left over from old meals. Delete them, or tap to add to the pantry.", unusedRows)}`;
+
+      screen.querySelectorAll(".tidy-dupe").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          const a = d.ingredients.find((i) => i.id === btn.dataset.a);
+          const b = d.ingredients.find((i) => i.id === btn.dataset.b);
+          const choice = await pickFrom({
+            title: `${a.name} and ${b.name}`,
+            options: [
+              { id: a.id, label: `Same item: keep "${a.name}"` },
+              { id: b.id, label: `Same item: keep "${b.name}"` },
+              { id: "different", label: "Different items" },
+            ],
+          });
+          if (!choice) return;
+          if (choice === "different") {
+            await patchSettings({ notDuplicates: [...(d.notDuplicates || []), btn.dataset.key] });
+          } else {
+            const keep = choice === a.id ? a : b;
+            const drop = choice === a.id ? b : a;
+            const unitNote = keep.unit !== drop.unit && drop.unit
+              ? `\n\nNote: ${drop.name} uses "${drop.unit}" and ${keep.name} uses "${keep.unit || "no unit"}". Check the amounts in its meals afterwards.`
+              : "";
+            if (!confirm(`Merge ${drop.name} into ${keep.name}? Meals that use ${drop.name} will use ${keep.name}, and ${drop.name} is removed.${unitNote}`)) return;
+            const problem = await merge(d, keep, drop);
+            if (problem) return alert(problem);
+          }
+          await Meals.load(true);
+          renderTidy(screen);
+        })
+      );
+      screen.querySelectorAll(".tidy-delete").forEach((btn) =>
+        btn.addEventListener("click", async () => {
+          const item = d.ingredients.find((i) => i.id === btn.dataset.id);
+          if (!confirm(`Delete ${item.name}? It isn't in the pantry or any meal.`)) return;
+          const { error } = await DB.client.from("ingredients").delete().eq("id", item.id);
+          if (error) return alert(error.message);
+          await Meals.load(true);
+          renderTidy(screen);
+        })
+      );
+    });
+  }
+
+  // Moves everything from one item onto another, then removes the spare
+  async function merge(d, keep, drop) {
+    const db = DB.client;
+    const steps = [
+      () => db.from("meal_ingredients").update({ ingredient_id: keep.id }).eq("ingredient_id", drop.id),
+    ];
+    // Keep where it's stored, its unit, shop and pack details if the kept one has none
+    const fill = {};
+    for (const f of ["storage", "unit", "shop_id", "pack_name"]) if (!keep[f] && drop[f]) fill[f] = drop[f];
+    for (const f of ["pack_size", "keep_at_least"]) if (keep[f] == null && drop[f] != null) fill[f] = drop[f];
+    if (Object.keys(fill).length) steps.push(() => db.from("ingredients").update(fill).eq("id", keep.id));
+    // Keep the dropped one's stock if the kept one was never counted
+    const dropStock = d.stock[drop.id];
+    if (!d.stock[keep.id] && dropStock) {
+      steps.push(() => db.from("stock_counts").insert({ ingredient_id: keep.id, quantity: Number(dropStock.quantity) }));
+    }
+    steps.push(() => db.from("ingredients").delete().eq("id", drop.id));
+    for (const step of steps) {
+      const { error } = await step();
+      if (error) return error.message;
+    }
+    return null;
   }
 
   // ---------- Which page to show ----------
   function render(screen, params) {
     const [first] = params;
     if (first === "take") renderTake(screen);
+    else if (first === "tidy") renderTidy(screen);
     else if (first === "new") renderItem(screen, null);
     else if (first) renderItem(screen, first);
     else renderList(screen);

@@ -48,6 +48,14 @@ Add things as you use the app: just tell Claude and it will add them here.
   - Maybe rename the app (e.g. "Meals & Shopping"). Changes the version 1 scope in CLAUDE.md.
   - One-off items already cover things bought now and then.
 
+- ~~Leaving a meal or pantry item edit without saving loses changes.~~ Done: asks "Save your changes?" (Save / Don't save / Keep editing), and the Save button stays pinned at the bottom.
+
+- ~~Scan the pantry for duplicates and things to fix.~~ Done: Pantry → Tidy up lists likely duplicates (merge or mark as different), no unit, no shop, never counted, and leftovers not used anywhere.
+
+- Optional add-ons for meals: mark some ingredients as optional (e.g. pickles, jalapeños on a beef burger) and choose them each time the meal is planned, like ordering at McDonald's. Regular ingredients could be left off too. The base meal stays the same.
+  - Idea: in the meal editor, tick "optional" on an ingredient. On the Week tab, tapping a planned dinner shows its add-ons to switch on or off for that day.
+  - The shopping list and "had it" stock only count the add-ons chosen.
+
 ## Small things Claude noticed while building
 
 - ~~The shop box on a meal's ingredient row has no little arrow.~~ Done.

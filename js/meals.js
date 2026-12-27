@@ -274,7 +274,7 @@ const Meals = (() => {
           </label>
 
           <p class="error" id="meal-error" role="alert"></p>
-          <button type="submit" class="btn btn-primary">Save</button>
+          <div class="save-bar"><button type="submit" class="btn btn-primary">Save</button></div>
           ${meal ? `<button type="button" class="btn btn-quiet top-gap" id="delete-meal">Delete meal</button>` : ""}
         </form>
         <datalist id="ingredient-names">${d.ingredients.map((i) => `<option value="${escapeHtml(i.name)}">`).join("")}</datalist>
@@ -324,6 +324,7 @@ const Meals = (() => {
       }
 
       startRows.forEach(addRow);
+      guardLeaving(form, meal ? meal.name : "this new meal");
       document.getElementById("add-ing").addEventListener("click", () => addRow().querySelector(".ing-name").focus());
 
       form.addEventListener("submit", async (event) => {
@@ -361,7 +362,7 @@ const Meals = (() => {
             rows,
           });
           await load(true);
-          go(`meals/${savedId}`);
+          savedAndGo(`meals/${savedId}`);
         } catch (error) {
           if (error.cancelled) {
             button.disabled = false;
@@ -386,7 +387,7 @@ const Meals = (() => {
             return;
           }
           await load(true);
-          go("meals");
+          savedAndGo("meals");
         });
       }
     });

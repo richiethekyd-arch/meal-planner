@@ -753,3 +753,15 @@ form.sheet { overflow-y: auto; }
 
 /* Space between a hint and the next field */
 .hint + .field { margin-top: 14px; }
+
+/* ---------- Pantry: Tidy up ---------- */
+.tidy-link { margin-top: 16px; padding: 10px 14px 10px 18px; }
+.tidy-badge {
+  min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px;
+  background: var(--warm); color: #fff; font-weight: 700; font-size: 0.85rem;
+  display: grid; place-items: center;
+}
+.tidy-summary { display: flex; justify-content: space-between; align-items: baseline; }
+.tidy-summary small { color: var(--muted); }
+.tidy-hint { margin: -2px 4px 8px; }
+.tidy-go { padding: 8px 14px; font-size: 0.9rem; }

@@ -72,9 +72,54 @@ SECTIONS.forEach((section) => {
 let lastTab = "week";
 let backTo = "week"; // where the top-left back arrow goes
 
-function go(route) {
+async function go(route) {
+  // Unsaved changes on an edit page: ask first
+  if (leaveGuard && leaveGuard.isDirty()) {
+    const choice = await pickFrom({
+      title: `Save your changes to ${leaveGuard.name}?`,
+      options: [
+        { id: "save", label: "Save changes" },
+        { id: "discard", label: "Don't save" },
+      ],
+      clearLabel: "Keep editing",
+    });
+    if (choice === "save") {
+      pendingRoute = route; // the page's own Save goes here once it has saved
+      leaveGuard.form.requestSubmit();
+      return;
+    }
+    if (choice !== "discard") return;
+  }
+  leaveGuard = null;
+  pendingRoute = null;
   location.hash = route;
 }
+
+// ---------- "Save your changes?" ----------
+// An edit page calls guardLeaving(form, name) once it's drawn. Leaving with
+// changes not saved (a tab, the back arrow, the gear) asks first.
+let leaveGuard = null;
+let pendingRoute = null;
+function formState(form) {
+  return [...form.querySelectorAll("input, select, textarea, button[aria-pressed]")]
+    .map((el) => (el.tagName === "BUTTON" ? el.getAttribute("aria-pressed") : el.value))
+    .join("\u0001");
+}
+function guardLeaving(form, name) {
+  const start = formState(form);
+  leaveGuard = { form, name, isDirty: () => document.body.contains(form) && formState(form) !== start };
+}
+// After a successful save (or delete): go where you were heading, or to the usual page
+function savedAndGo(route) {
+  const target = pendingRoute || route;
+  leaveGuard = null;
+  pendingRoute = null;
+  location.hash = target;
+}
+// Closing or reloading the page with unsaved changes (Mac browser)
+window.addEventListener("beforeunload", (event) => {
+  if (leaveGuard && leaveGuard.isDirty()) event.preventDefault();
+});
 
 // Changes the big title at the top (sections use this for sub-pages)
 function setTitle(text) {
@@ -85,6 +130,8 @@ function showScreen() {
   const parts = (location.hash.slice(1) || "week").split("/");
   const [id, ...params] = parts;
   window.scrollTo(0, 0);
+  shownHash = location.hash;
+  leaveGuard = null; // the new page sets its own if it has a form
 
   if (id === "settings") {
     renderSettings();
@@ -130,7 +177,21 @@ function renderPlaceholder(section) {
 
 settingsBtn.addEventListener("click", () => go("settings"));
 backBtn.addEventListener("click", () => go(backTo));
+let shownHash = location.hash;
+let revertingHash = false;
 window.addEventListener("hashchange", () => {
+  if (revertingHash) {
+    revertingHash = false;
+    return;
+  }
+  // The Mac browser's back button skips go(), so check for unsaved changes here too
+  if (leaveGuard && leaveGuard.isDirty()) {
+    const target = location.hash.slice(1);
+    revertingHash = true;
+    location.hash = shownHash;
+    go(target);
+    return;
+  }
   if (signedIn) showScreen();
 });
 
